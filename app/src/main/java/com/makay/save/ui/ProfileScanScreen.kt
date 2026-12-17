@@ -116,7 +116,7 @@ fun ProfileScanScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(AppIcons.ArrowBack, contentDescription = "Geri")
+                    Icon(AppIcons.ArrowBack, contentDescription = loc("Geri", "Back"))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -133,7 +133,7 @@ fun ProfileScanScreen(
                     )
                 }
                 IconButton(onClick = { webViewRef?.reload(); scrollStep = 0 }) {
-                    Icon(AppIcons.Refresh, contentDescription = "Yenile")
+                    Icon(AppIcons.Refresh, contentDescription = loc("Yenile", "Refresh"))
                 }
             }
             if (loading) {

@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
@@ -94,7 +94,7 @@ fun WebLoginScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(AppIcons.ArrowBack, contentDescription = "Geri")
+                    Icon(AppIcons.ArrowBack, contentDescription = loc("Geri", "Back"))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -111,7 +111,7 @@ fun WebLoginScreen(
                     )
                 }
                 IconButton(onClick = { webViewRef?.reload() }) {
-                    Icon(AppIcons.Refresh, contentDescription = "Yenile")
+                    Icon(AppIcons.Refresh, contentDescription = loc("Yenile", "Refresh"))
                 }
             }
             if (loading) {
@@ -310,7 +310,7 @@ fun WebBrowseScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(AppIcons.ArrowBack, contentDescription = "Geri")
+                    Icon(AppIcons.ArrowBack, contentDescription = loc("Geri", "Back"))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -329,7 +329,7 @@ fun WebBrowseScreen(
                     )
                 }
                 IconButton(onClick = { webViewRef?.reload() }) {
-                    Icon(AppIcons.Refresh, contentDescription = "Yenile")
+                    Icon(AppIcons.Refresh, contentDescription = loc("Yenile", "Refresh"))
                 }
             }
             if (loading) {
@@ -364,6 +364,14 @@ fun WebBrowseScreen(
                                     if (url != null) lastPageUrl = url
                                     pageTitle = view.title.orEmpty()
                                     runCatching { CookieManager.getInstance().flush() }
+                                    // Oturum çerezlerini her sayfa yüklemesinde kavanoza kopyala (hızlı giriş akışı)
+                                    runCatching {
+                                        val platform = LinkUtils.parseLink(url ?: lastPageUrl).platform
+                                        if (!platform.isGeneric) {
+                                            val app = com.makay.save.MakaySaveApplication.instance
+                                            com.makay.save.net.WebCookieBridge.syncForUrl(app.sessionStore, url ?: lastPageUrl, platform)
+                                        }
+                                    }
                                     // DOM ve aÄŸ istekleri tamamlansÄ±n diye gecikmeli tarama
                                     view.postDelayed({ if (view === webViewRef) collect(view) }, 1400)
                                 }

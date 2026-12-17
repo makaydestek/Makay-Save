@@ -27,7 +27,6 @@ val localProps = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 fun localProp(name: String) = localProps.getProperty(name)?.trim().orEmpty()
-val proUnlockSha = localProp("PRO_UNLOCK_CODE_SHA256").lowercase()
 val releaseStore = localProp("RELEASE_STORE_FILE")
 val hasReleaseKey = releaseStore.isNotEmpty() &&
     localProp("RELEASE_STORE_PASSWORD").isNotEmpty() &&
@@ -47,8 +46,6 @@ android {
         versionName = appVersionName
         buildConfigField("String", "UPDATE_GITHUB_OWNER", "\"makaydestek\"")
         buildConfigField("String", "UPDATE_GITHUB_REPO", "\"Makay-Save\"")
-        buildConfigField("boolean", "PRO_GATING_ENABLED", "false")
-        buildConfigField("String", "PRO_UNLOCK_CODE_SHA256", "\"$proUnlockSha\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

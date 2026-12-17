@@ -3,6 +3,24 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.1] — 2026-12-17
+
+### Eklenen
+- Tam TR/EN arayüz: `L10n` çeviri tablosu, `loc()`/`tr()` yardımcıları, Ayarlar'da anında dil değişimi
+  (`restartForLanguage`), `L10nCoverageTest` kapsam testi.
+- WorkManager tabanlı arka plan kuyruğu: `QueuedDownloadWorker` (süreç sonrası/arka plan kuyruk devamı
+  ve 15 dk ağ güvenlik ağı).
+- ZIP arşivleme ilerleme bildirimi (öğe sayısı bazlı) ve `ZipArchiver` ilerleme geri çağrısı.
+- WebView çerezleri her sayfa yüklemesinde (gizli tarayıcı) çerez kavanozuna senkronlanır.
+- Cihaz testleri genişletildi (`AppContextInstrumentedTest`: ayrıştırma hattı + bağlantı çözme).
+- Filtreli toplu seçim (`setSelectionForVisible`).
+
+### Değişen
+- **Pro kapısı tamamen kaldırıldı.** MakaySave tüm özellikleriyle **ücretsizdir**; `PRO_GATING_ENABLED`,
+  `PRO_UNLOCK_CODE_SHA256`, `ProManager`, `ProScreen`, `AppScreen.Pro` ve ilgili BuildConfig alanları
+  silindi. Pro özellik ilerleyen süreçte ayrı bir planla değerlendirilecektir.
+- README: lisans modeli (ücretsiz) ve güncel test/özellik durumu.
+
 ## [1.0.0] — 2026-12-17
 
 ### Eklenen

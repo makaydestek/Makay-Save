@@ -77,9 +77,9 @@ fun AppLockScreen(onSuccess: () -> Unit) {
                 }
             )
             val info = BiometricPrompt.PromptInfo.Builder()
-                .setTitle("MakaySave kilidi")
-                .setSubtitle("Biyometrik doğrulama ile aç")
-                .setNegativeButtonText("PIN kullan")
+                .setTitle(com.makay.save.util.Lang.t("MakaySave kilidi", "MakaySave lock", context))
+                .setSubtitle(com.makay.save.util.Lang.t("Biyometrik doğrulama ile aç", "Unlock with biometric verification", context))
+                .setNegativeButtonText(com.makay.save.util.Lang.t("PIN kullan", "Use PIN", context))
                 .build()
             prompt.authenticate(info)
         }
@@ -97,7 +97,7 @@ fun AppLockScreen(onSuccess: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("🔒", style = MaterialTheme.typography.displaySmall)
             Spacer(Modifier.height(12.dp))
-            Text("MakaySave Kilitli", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(loc("MakaySave Kilitli", "MakaySave Locked"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
                 "Devam etmek için PIN'inizi girin",
@@ -142,7 +142,7 @@ fun AppLockScreen(onSuccess: () -> Unit) {
             )
             if (manager.isBiometricEnabled() && activity != null) {
                 Spacer(Modifier.height(8.dp))
-                SecondaryButton(text = "Biyometrik ile dene", onClick = { tryBiometric() }, modifier = Modifier.fillMaxWidth())
+                SecondaryButton(text = loc("Biyometrik ile dene", "Try biometric"), onClick = { tryBiometric() }, modifier = Modifier.fillMaxWidth())
             }
         }
     }

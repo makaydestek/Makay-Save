@@ -179,7 +179,7 @@ fun AccountsScreen(
                     vm.clearAllSessions()
                     confirmClearAll = false
                     AppNotice.show("Oturumlar silindi")
-                }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+                }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("VazgeÃ§") } }
         )
@@ -245,7 +245,7 @@ private fun PlatformSessionCard(
                     onClick = onConnect,
                     modifier = Modifier.weight(1f)
                 )
-                SecondaryButton(text = "Profil", onClick = onBrowseProfile)
+                SecondaryButton(text = loc("Profil", "Profile"), onClick = onBrowseProfile)
                 if (connected) {
                     SecondaryButton(text = "KaldÄ±r", icon = AppIcons.Delete, onClick = onDisconnect)
                 }

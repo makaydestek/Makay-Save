@@ -172,7 +172,6 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
 
                 is AppScreen.Lock -> AppLockScreen(onSuccess = { nav.resetTo(AppScreen.Home) })
 
-                is AppScreen.Pro -> ProScreen(onBack = { nav.pop() })
 
                 is AppScreen.Legal -> LegalScreen(onBack = { nav.pop() })
 
@@ -206,7 +205,6 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                 is AppScreen.Settings -> SettingsScreen(
                     vm = vm,
                     onOpenLegal = { nav.navigate(AppScreen.Legal) },
-                    onOpenPro = { nav.navigate(AppScreen.Pro) }
                 )
 
                 is AppScreen.History -> HistoryScreen(
@@ -271,16 +269,16 @@ private fun BottomTabs(current: AppScreen, downloadBadge: Int, onSelect: (AppScr
         tonalElevation = 0.dp,
         windowInsets = WindowInsets(0, 0, 0, 0)
     ) {
-        TabItem("Ana Sayfa", AppIcons.Home, current is AppScreen.Home) { onSelect(AppScreen.Home) }
-        TabItem("Hesaplar", AppIcons.Lock, current is AppScreen.Accounts) { onSelect(AppScreen.Accounts) }
-        TabItem("Galeri", AppIcons.Download, current is AppScreen.Gallery) { onSelect(AppScreen.Gallery) }
+        TabItem(tr("Ana Sayfa"), AppIcons.Home, current is AppScreen.Home) { onSelect(AppScreen.Home) }
+        TabItem(tr("Hesaplar"), AppIcons.Lock, current is AppScreen.Accounts) { onSelect(AppScreen.Accounts) }
+        TabItem(tr("Galeri"), AppIcons.Download, current is AppScreen.Gallery) { onSelect(AppScreen.Gallery) }
         TabItem(
-            "İndirilenler",
+            tr("İndirilenler"),
             AppIcons.Download,
             current is AppScreen.Downloads,
             badge = downloadBadge
         ) { onSelect(AppScreen.Downloads) }
-        TabItem("Ayarlar", AppIcons.Settings, current is AppScreen.Settings) { onSelect(AppScreen.Settings) }
+        TabItem(tr("Ayarlar"), AppIcons.Settings, current is AppScreen.Settings) { onSelect(AppScreen.Settings) }
     }
 }
 

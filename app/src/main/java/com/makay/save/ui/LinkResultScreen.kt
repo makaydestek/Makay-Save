@@ -181,8 +181,8 @@ fun LinkResultScreen(
                         Spacer(Modifier.height(8.dp))
                         // SeÃ§im eylemleri
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            SecondaryButton(text = "Tümünü seç (filtreli)", onClick = { vm.setSelectionForVisible(visible.map { it.id }.toSet()) })
-                            SecondaryButton(text = "Seçimi temizle", onClick = { vm.clearSelection() })
+                            SecondaryButton(text = loc("Tümünü seç (filtreli)", "Select all (filtered)"), onClick = { vm.setSelectionForVisible(visible.map { it.id }.toSet()) })
+                            SecondaryButton(text = loc("Seçimi temizle", "Clear selection"), onClick = { vm.clearSelection() })
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "${state.selectedIds.count { id -> visible.any { it.id == id } }} seÃ§ili",
@@ -230,7 +230,7 @@ fun LinkResultScreen(
                         if (isProfileListing) {
                             item {
                                 SecondaryButton(
-                                    text = "Profili tara (otomatik kaydır → tüm gönderiler)",
+                                    text = loc("Profili tara (otomatik kaydır → tüm gönderiler)", "Scan profile (auto-scroll → all posts)"),
                                     icon = AppIcons.Public,
                                     onClick = { onScanProfile(result.sourceUrl, result.platform.id) },
                                     modifier = Modifier.fillMaxWidth()

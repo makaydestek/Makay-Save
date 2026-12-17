@@ -69,7 +69,7 @@ fun HistoryScreen(
             onBack = onBack,
             actions = {
                 if (history.isNotEmpty()) {
-                    SecondaryButton(text = "Temizle", icon = AppIcons.Delete, onClick = { vm.clearHistory() })
+                    SecondaryButton(text = loc("Temizle", "Clear"), icon = AppIcons.Delete, onClick = { vm.clearHistory() })
                 }
             }
         )
@@ -142,7 +142,7 @@ fun HistoryScreen(
                                 )
                             }
                             IconButton(onClick = { vm.removeHistory(record.id) }) {
-                                Icon(AppIcons.Delete, contentDescription = "Sil", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(AppIcons.Delete, contentDescription = loc("Sil", "Delete"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

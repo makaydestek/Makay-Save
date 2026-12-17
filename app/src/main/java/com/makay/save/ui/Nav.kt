@@ -17,7 +17,6 @@ sealed interface AppScreen {
     data class MediaViewer(val itemId: String) : AppScreen
     data class ProfileScan(val url: String, val platformId: String) : AppScreen
     data object Lock : AppScreen
-    data object Pro : AppScreen
     data object Legal : AppScreen
 }
 

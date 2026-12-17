@@ -42,7 +42,7 @@ import com.makay.save.util.Sanitize
 
 /** Ayarlar sekmesi: indirme tercihleri, güvenlik, güncelleme, hakkında. */
 @Composable
-fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenPro: (() -> Unit)? = null) {
+fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var confirmClearSessions by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
@@ -65,7 +65,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { SectionHeader("Ayarlar", "Ä°ndirme ve gizlilik tercihleri") }
+        item { SectionHeader(loc("Ayarlar", "Settings"), "Ä°ndirme ve gizlilik tercihleri") }
 
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
@@ -101,7 +101,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                     }
                     DividerLine()
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text("Kalite tercihi", fontWeight = FontWeight.Medium)
+                        Text(loc("Kalite tercihi", "Quality preference"), fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
@@ -128,7 +128,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                         Switch(checked = settings.saveOriginalName, onCheckedChange = { v -> vm.updateSettings { it.copy(saveOriginalName = v) } })
                     }
                     DividerLine()
-                    SettingRow(title = "Medya bilgilerini kaydet", subtitle = "AÃ§Ä±klama ve baÄŸlantÄ± Ã¶zeti saklanÄ±r") {
+                    SettingRow(title = loc("Medya bilgilerini kaydet", "Save media info"), subtitle = "AÃ§Ä±klama ve baÄŸlantÄ± Ã¶zeti saklanÄ±r") {
                         Switch(checked = settings.saveMetadata, onCheckedChange = { v -> vm.updateSettings { it.copy(saveMetadata = v) } })
                     }
                 }
@@ -144,21 +144,21 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                         title = "Oturum ÅŸifreleme",
                         subtitle = if (vm.sessionStore.hasSession("instagram")) "Android Keystore ile ÅŸifreli saklama" else "Oturum baÄŸlandÄ±ÄŸÄ±nda etkinleÅŸir"
                     ) {
-                        Text("Etkin", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                        Text(loc("Etkin", "Enabled"), color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
                     }
                     DividerLine()
                     SettingRow(
                         title = "TÃ¼m oturumlarÄ± sil",
                         subtitle = "BaÄŸlÄ± hesaplarÄ±n Ã§erezleri kaldÄ±rÄ±lÄ±r"
                     ) {
-                        TextButton(onClick = { confirmClearSessions = true }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { confirmClearSessions = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
                     }
                     DividerLine()
                     SettingRow(
                         title = "GeÃ§miÅŸi temizle",
                         subtitle = "Ã‡Ã¶zÃ¼len baÄŸlantÄ± kayÄ±tlarÄ± silinir"
                     ) {
-                        TextButton(onClick = { confirmClearHistory = true }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { confirmClearHistory = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -173,7 +173,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text("Güncelleme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(loc("Güncelleme", "Update"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Yeni sürüm yalnızca resmi GitHub Releases'ten (makaydestek/Makay-Save) indirilir; kurulumdan önce SHA-256, paket adı ve imza doğrulanır.",
@@ -210,13 +210,13 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text("Güvenlik", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(loc("Güvenlik", "Security"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     val lockMgr = remember { com.makay.save.security.AppLockManager(lockContext) }
                     var pinEnabled by remember { mutableStateOf(lockMgr.isPinEnabled()) }
                     var pinDialog by remember { mutableStateOf(false) }
                     SettingRow(
-                        title = "Uygulama kilidi (PIN)",
+                        title = loc("Uygulama kilidi (PIN)", "App lock (PIN)"),
                         subtitle = if (pinEnabled) "Etkin — uygulama açılışında PIN/biyometrik istenir" else "Kapalı"
                     ) {
                         Switch(checked = pinEnabled, onCheckedChange = { v ->
@@ -229,8 +229,8 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                     }
                     if (pinEnabled) {
                         SettingRow(
-                            title = "Biyometrik doğrulama",
-                            subtitle = "PIN yerine parmak izi / yüz tanıma"
+                            title = loc("Biyometrik doğrulama", "Biometric verification"),
+                            subtitle = loc("PIN yerine parmak izi / yüz tanıma", "Fingerprint / face instead of PIN")
                         ) {
                             var bio by remember { mutableStateOf(lockMgr.isBiometricEnabled()) }
                             Switch(checked = bio, onCheckedChange = { v ->
@@ -243,10 +243,10 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                         var pin by remember { mutableStateOf("") }
                         AlertDialog(
                             onDismissRequest = { pinDialog = false },
-                            title = { Text("PIN belirle") },
+                            title = { Text(loc("PIN belirle", "Set PIN")) },
                             text = {
                                 Column {
-                                    Text("En az 4 haneli bir PIN girin. PIN cihazda şifreli saklanır.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(loc("En az 4 haneli bir PIN girin. PIN cihazda şifreli saklanır.", "Enter a PIN of at least 4 digits. The PIN is stored encrypted on device."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.height(8.dp))
                                     OutlinedTextField(
                                         value = pin,
@@ -267,9 +267,9 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                                             AppNotice.show("Uygulama kilidi etkinleştirildi")
                                         }
                                     }
-                                ) { Text("Kaydet") }
+                                ) { Text(loc("Kaydet", "Save")) }
                             },
-                            dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("İptal") } }
+                            dismissButton = { TextButton(onClick = { pinDialog = false }) { Text(loc("İptal", "Cancel")) } }
                         )
                     }
                 }
@@ -279,11 +279,11 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text("Uygulama", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(loc("Uygulama", "App"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     SettingRow(
-                        title = "Paylaşımdan otomatik indir",
-                        subtitle = "Paylaş menüsünden açıldığında tüm medyayı hemen indir"
+                        title = loc("Paylaşımdan otomatik indir", "Auto-download from share"),
+                        subtitle = loc("Paylaş menüsünden açıldığında tüm medyayı hemen indir", "Download all media right away when opened from Share")
                     ) {
                         Switch(
                             checked = settings.autoDownloadOnShare,
@@ -292,15 +292,19 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                     }
                     DividerLine()
                     SettingRow(
-                        title = "Dil",
-                        subtitle = "İngilizce arayüz için İngilizce'yi seçin (yeniden başlatmada uygulanır)"
+                        title = tr("Dil"),
+                        subtitle = loc("Arayüz dili; değişiklik hemen uygulanır", "Interface language; applied immediately")
                     ) {
                         val ctx = lockContext
+                        val effective = com.makay.save.util.Lang.current() ?: if (com.makay.save.util.Lang.isEnglish(ctx)) com.makay.save.util.Lang.Lang.EN else com.makay.save.util.Lang.Lang.TR
                         com.makay.save.util.Lang.Lang.entries.forEach { lang ->
                             Pill(
                                 text = lang.display,
-                                selected = com.makay.save.util.Lang.current() == lang,
-                                onClick = { com.makay.save.util.Lang.set(ctx, lang) }
+                                selected = effective == lang,
+                                onClick = {
+                                    com.makay.save.util.Lang.set(ctx, lang)
+                                    restartForLanguage(ctx)
+                                }
                             )
                         }
                     }
@@ -312,27 +316,14 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
             RoundedCard(contentPadding = PaddingValues(14.dp), onClick = { onOpenLegal?.invoke() }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Kullanım koşulları ve gizlilik", fontWeight = FontWeight.SemiBold)
-                        Text("Platform bağımsızlığı, lisanslar, gizlilik", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(loc("Kullanım koşulları ve gizlilik", "Terms of use & privacy"), fontWeight = FontWeight.SemiBold)
+                        Text(loc("Platform bağımsızlığı, lisanslar, gizlilik", "Platform independence, licenses, privacy"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        if (com.makay.save.util.ProManager.isGatingEnabled()) {
-            item {
-                RoundedCard(contentPadding = PaddingValues(14.dp), onClick = { onOpenPro?.invoke() }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("MakaySave Pro", fontWeight = FontWeight.SemiBold)
-                            Text("Pro özellikler ve kod doğrulama", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
@@ -390,7 +381,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                     val clean = Sanitize.folder(text)
                     vm.updateSettings { it.copy(subFolder = clean) }
                     folderDialog = false
-                }) { Text("Kaydet") }
+                }) { Text(loc("Kaydet", "Save")) }
             },
             dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("Ä°ptal") } }
         )
@@ -406,7 +397,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                     vm.clearAllSessions()
                     confirmClearSessions = false
                     AppNotice.show("Oturumlar silindi")
-                }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+                }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearSessions = false }) { Text("VazgeÃ§") } }
         )
@@ -421,7 +412,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenP
                     vm.clearHistory()
                     confirmClearHistory = false
                     AppNotice.show("GeÃ§miÅŸ temizlendi")
-                }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+                }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("VazgeÃ§") } }
         )

@@ -114,7 +114,7 @@ fun HomeScreen(
                         trailingIcon = {
                             if (state.inputUrl.isNotEmpty()) {
                                 IconButton(onClick = { vm.clearInput() }) {
-                                    Icon(AppIcons.Search, contentDescription = "Temizle", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(AppIcons.Search, contentDescription = loc("Temizle", "Clear"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         },
@@ -175,7 +175,7 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader("Desteklenen platformlar", "Kendi hesabÄ±nla baÄŸlan, tek dokunuÅŸla kaydet")
+            SectionHeader(loc("Desteklenen platformlar", "Supported platforms"), "Kendi hesabÄ±nla baÄŸlan, tek dokunuÅŸla kaydet")
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(SocialPlatform.loginPlatforms) { platform ->

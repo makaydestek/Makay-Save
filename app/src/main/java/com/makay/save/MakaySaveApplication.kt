@@ -72,6 +72,12 @@ class MakaySaveApplication : Application() {
         // Kesilen indirmeleri kuyruğa geri al
         runCatching { downloadsRepo.requeueInterrupted() }
 
+        // WorkManager: süreç öldürüldükten sonra bekleyen kuyruk ve düzenli (15 dk) ağ güvenlik ağı
+        runCatching { com.makay.save.worker.QueuedDownloadWorker.schedulePeriodic(this) }
+        if (downloadsRepo.getActive().isNotEmpty()) {
+            runCatching { com.makay.save.worker.QueuedDownloadWorker.schedulePump(this, "startup") }
+        }
+
         // Ağ geri geldiğinde bekleyen kuyruğu otomatik devam ettir (Wi-Fi zorunluluğu dahil)
         networkWatcher = com.makay.save.worker.NetworkWatcher(this).also { watcher ->
             watcher.start { engine.resume() }

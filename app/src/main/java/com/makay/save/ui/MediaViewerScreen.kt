@@ -88,7 +88,7 @@ fun MediaViewerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             androidx.compose.material3.IconButton(onClick = onBack) {
-                androidx.compose.material3.Icon(AppIcons.ArrowBack, contentDescription = "Geri", tint = Color.White)
+                androidx.compose.material3.Icon(AppIcons.ArrowBack, contentDescription = loc("Geri", "Back"), tint = Color.White)
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -175,7 +175,7 @@ fun MediaViewerScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton(
-                    text = "Bu medyayı indir",
+                    text = loc("Bu medyayı indir", "Download this media"),
                     icon = AppIcons.Download,
                     onClick = {
                         val record = com.makay.save.data.model.DownloadRecord.newFor(
@@ -186,7 +186,7 @@ fun MediaViewerScreen(
                     },
                     modifier = Modifier.weight(1f)
                 )
-                SecondaryButton(text = "Hepsini indir", onClick = { vm.downloadSelected(all = false) })
+                SecondaryButton(text = loc("Hepsini indir", "Download all"), onClick = { vm.downloadSelected(all = false) })
             }
             if (resolveState.infoMessage != null) {
                 Spacer(Modifier.height(6.dp))

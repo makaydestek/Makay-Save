@@ -30,7 +30,8 @@ object ZipArchiver {
         context: Context,
         localPaths: List<String>,
         zipName: String,
-        readEntry: (String) -> InputStream?
+        readEntry: (String) -> InputStream?,
+        onProgress: ((Int, Long) -> Unit)? = null
     ): ArchiveResult {
         val resolver = context.contentResolver
         val safeZipName = zipName.replace(Regex("""[\\/:*?"<>|]+"""), "_").trim().ifBlank { "MakaySave_archive.zip" }
@@ -55,6 +56,7 @@ object ZipArchiver {
                             input.use { it.copyTo(zip) }
                             zip.closeEntry()
                             count++
+                            onProgress?.invoke(entries.size, count.toLong())
                         }
                     }
                 } ?: throw IllegalStateException("ZIP çıkış akışı açılamadı")

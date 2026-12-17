@@ -118,6 +118,17 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Arka plana geçerken hâlâ bekleyen kuyruk varsa WorkManager'a devret (süreç ölse de sürsün)
+        runCatching {
+            val app = application as? MakaySaveApplication ?: return@runCatching
+            if (app.downloadsRepo.getActive().isNotEmpty()) {
+                com.makay.save.worker.QueuedDownloadWorker.schedulePump(this, "background")
+            }
+        }
+    }
+
     /** Android 13+ bildirim izni; izin yoksa istenir. */
     fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return

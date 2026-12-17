@@ -81,12 +81,14 @@ fun DownloadsScreen(vm: SaveViewModel) {
                     SecondaryButton(text = "ZIP", icon = AppIcons.Download, onClick = {
                         zipBusy = true
                         scope.launch {
-                            val zipResult = com.makay.save.worker.ZipAssistant.archiveDone(context, vm.downloadsRepo)
+                            val zipResult = com.makay.save.worker.ZipAssistant.archiveDone(context, vm.downloadsRepo) { total, done ->
+                                AppNotice.show("ZIP arşivleniyor: $done/$total")
+                            }
                             zipBusy = false
                             AppNotice.show(zipResult.message)
                         }
                     })
-                    SecondaryButton(text = "Temizle", icon = AppIcons.Delete, onClick = { vm.clearCompleted() })
+                    SecondaryButton(text = loc("Temizle", "Clear"), icon = AppIcons.Delete, onClick = { vm.clearCompleted() })
                 }
             }
         )

@@ -13,7 +13,7 @@ kalite varyantları ve arka plan indirme kuyruğu içerir.
 
 | Katman | Konum | Rol |
 |---|---|---|
-| UI | `ui/` | Jetpack Compose; `AppNavigator` back stack, 4 sekme + detay ekranları |
+| UI | `ui/` | Jetpack Compose; `AppNavigator` back stack, 5 sekme + detay ekranları; `L10n`/`LangKeys` ile TR/EN metinler |
 | Çözümleme | `util/LinkUtils.kt`, `data/model/SocialPlatform.kt` | Paylaşılan metinden URL ayıklama, platform/tür/kullanıcı adı çözme |
 | Ayrıştırma | `parser/` | Hızlı yol: HTTP + gömülü JSON/meta etiketleri (`Parsers.kt`) · Yedek: gizli WebView JS çıkarıcısı (`MediaExtractorJs.kt`) |
 | Ağ | `net/Http.kt` | OkHttp istemcisi, platform bazlı çerez kavanozu (`MemoryCookieJar`), oturum çerezlerinin şifreli kalıcılığı (`SessionStore`) |
@@ -90,10 +90,14 @@ GitHub Release'e yüklenmesiyle yayınlanır (`APK-Hazirla.bat`).
 
 - GitHub deposu: https://github.com/makaydestek/Makay-Save (uzak ad `origin`)
 - BuildConfig: `UPDATE_GITHUB_OWNER=makaydestek`, `UPDATE_GITHUB_REPO=Makay-Save`
-- Pro kapısı alanları hazır: `BuildConfig.PRO_GATING_ENABLED=false` (tüm özellikler ücretsiz);
-  açmak için `app/build.gradle.kts` içinde `true` yapın ve `local.properties`'e
-  `PRO_UNLOCK_CODE_SHA256=<sha256-hex-of-UPPERCASE-code>` ekleyin.
 - `tool/git_commit.cmd` + `tool/git_identity.cmd` aynı desenle çalışır (global git config yazılmaz).
+
+## Lisans modeli
+
+MakaySave **tamamen ücretsizdir**; tüm özellikler (toplu ZIP, kalite varyantı, eşzamanlı indirme,
+profil tarama, galeri, kilit vb.) herkese açıktır. Pro abonelik/kapı kodu **yoktur** ve ilerleyen
+süreçte planlanacaktır — ileride eklenecek olsa bile kod tabanında hazır bir Pro kapısı bulunmaz
+(eklenmesi gerekirse ayrı ve opt-in bir modül olarak yapılmalıdır).
 
 ## Derleme
 
@@ -122,21 +126,25 @@ görevi yalnızca paket üretildiyse çalışır; temizlik sırasında APK silin
 gradlew testDebugUnitTest
 ```
 
-69 birim testi: bağlantı ayrıştırma (`LinkUtilsTest`), platform ayrıştırıcıları gerçekçi HTML/JSON
+72 birim testi: bağlantı ayrıştırma (`LinkUtilsTest`), platform ayrıştırıcıları gerçekçi HTML/JSON
 örnekleriyle (`ParsersTest`), çoklu platform örnek sağlık kontrolü (`ParserDiagnosticsTest`),
 ayrıştırma teşhisi (`ExtractionDiagnosticsTest`), JS çıkarıcı denetimleri (`WebExtractorScriptTest`),
 indirme tekrar politikası (`DownloadRetryPolicyTest`), adlandırma/biçim (`FormatUtilsTest`),
-PIN/kilit politikası (`AppLockPolicyTest`), dil (`LangTest`), OTA bütünlük/SHA kapısı
-(`ApkIntegrityVerifierTest`, `AppUpdateShaGateTest`), gezinme yığını (`AppNavigatorTest`).
+PIN/kilit politikası (`AppLockPolicyTest`), dil ve çeviri kapsamı (`LangTest`, `L10nCoverageTest`),
+OTA bütünlük/SHA kapısı (`ApkIntegrityVerifierTest`, `AppUpdateShaGateTest`), gezinme yığını
+(`AppNavigatorTest`). Cihaz testleri: `app/src/androidTest/.../AppContextInstrumentedTest.kt`
+(`gradlew connectedDebugAndroidTest`).
 
 ## Geliştirme durumu
 
 Tüm planlı aşamalar tamamlandı: otomatik güncelleme (GitHub Releases OTA), ayrıştırma teşhisi ve
-canlı HTML test aracı, indirme güvenilirliği (oturumlu yeniden deneme + ağ izleyici), uygulama içi
-medya galerisi, toplu ZIP arşivi, otomatik kaydırmalı profil tarama, WebView↔OkHttp çerez köprüsü,
-Android TV D-pad odak modu, TR/EN dil altyapısı, PIN/biyometrik uygulama kilidi, Pro kapısı,
-kullanım koşulları/gizlilik ekranı, GitHub Actions CI ve sürüm disiplini (`VERSION.txt`,
-`CHANGELOG.md`, `APK-Hazirla.bat`).
+canlı HTML test aracı, indirme güvenilirliği (oturumlu yeniden deneme + ağ izleyici + WorkManager
+kuyruk devamı), uygulama içi medya galerisi, toplu ZIP arşivi (ilerleme bildirimli), otomatik
+kaydırmalı profil tarama, WebView↔OkHttp çerez köprüsü (her sayfa yüklemesinde senkron),
+Android TV D-pad odak modu, tam TR/EN arayüz (`L10n` tablosu + anında dil değişimi),
+PIN/biyometrik uygulama kilidi, kullanım koşulları/gizlilik ekranı, GitHub Actions CI ve sürüm
+disiplini (`VERSION.txt`, `CHANGELOG.md`, `APK-Hazirla.bat`). Uygulama tamamen ücretsizdir;
+Pro özellik ileride ayrı bir planla ele alınacaktır.
 
 ### Yeni sürüm yayınlama
 

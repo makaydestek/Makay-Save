@@ -271,7 +271,7 @@ fun TopBarTitle(title: String, onBack: (() -> Unit)? = null, actions: @Composabl
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
-                Icon(AppIcons.ArrowBack, contentDescription = "Geri",
+                Icon(AppIcons.ArrowBack, contentDescription = loc("Geri", "Back"),
                     tint = MaterialTheme.colorScheme.onBackground)
             }
         } else {

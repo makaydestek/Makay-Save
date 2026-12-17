@@ -88,9 +88,9 @@ fun GalleryScreen(vm: SaveViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = "Galeri",
+            title = loc("Galeri", "Gallery"),
             actions = {
-                SecondaryButton(text = "Yenile", icon = AppIcons.Refresh, onClick = { scope.launch { reload() } })
+                SecondaryButton(text = loc("Yenile", "Refresh"), icon = AppIcons.Refresh, onClick = { scope.launch { reload() } })
             }
         )
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -102,7 +102,7 @@ fun GalleryScreen(vm: SaveViewModel) {
             Spacer(Modifier.height(8.dp))
             if (platforms.size > 1) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Pill(text = "Tüm platformlar", selected = platformFilter == null, onClick = { platformFilter = null }) }
+                    item { Pill(text = loc("Tüm platformlar", "All platforms"), selected = platformFilter == null, onClick = { platformFilter = null }) }
                     items(platforms) { pid ->
                         val p = com.makay.save.data.model.SocialPlatform.fromId(pid)
                         Pill(text = "${p.emoji} ${p.displayName}", selected = platformFilter == pid) {
@@ -114,7 +114,7 @@ fun GalleryScreen(vm: SaveViewModel) {
             }
             if (types.size > 1) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Pill(text = "Tüm türler", selected = typeFilter == null, onClick = { typeFilter = null }) }
+                    item { Pill(text = loc("Tüm türler", "All types"), selected = typeFilter == null, onClick = { typeFilter = null }) }
                     items(types) { t ->
                         Pill(
                             text = when (t) {
@@ -132,7 +132,7 @@ fun GalleryScreen(vm: SaveViewModel) {
         }
 
         when {
-            loading -> EmptyState(icon = AppIcons.Download, title = "Galeri yükleniyor…")
+            loading -> EmptyState(icon = AppIcons.Download, title = loc("Galeri yükleniyor…", "Loading gallery…"))
             filtered.isEmpty() -> EmptyState(
                 icon = AppIcons.Download,
                 title = if (media.isEmpty()) "Henüz kaydedilen medya yok" else "Bu filtreye uygun medya yok",
