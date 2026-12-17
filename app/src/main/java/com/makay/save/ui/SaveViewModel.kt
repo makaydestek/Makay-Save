@@ -1,0 +1,398 @@
+package com.makay.save.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.makay.save.MakaySaveApplication
+import com.makay.save.data.model.DownloadRecord
+import com.makay.save.data.model.LinkKind
+import com.makay.save.data.model.MediaExtractionResult
+import com.makay.save.data.model.MediaItem
+import com.makay.save.data.model.MediaType
+import com.makay.save.data.model.ParsedLink
+import com.makay.save.data.model.ResolvedLinkRecord
+import com.makay.save.data.model.SaveSettings
+import com.makay.save.data.model.SocialPlatform
+import com.makay.save.net.SessionStore
+import com.makay.save.parser.ScraperRepository
+import com.makay.save.util.FormatUtils
+import com.makay.save.util.LinkUtils
+import com.makay.save.worker.DownloadManagerEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Bağlantı çözme/indirme durumu (Ana Sayfa + Bağlantı Sonucu ekranı ortak kullanır). */
+data class ResolveUiState(
+    val inputUrl: String = "",
+    val analyzing: Boolean = false,
+    val result: MediaExtractionResult? = null,
+    val selectedIds: Set<String> = emptySet(),
+    val error: String? = null,
+    val filterType: MediaType? = null,
+    val infoMessage: String? = null,
+    val webviewUrl: String? = null
+)
+
+/** İndirme listesi görünüm durumu. */
+data class DownloadUiState(
+    val records: List<DownloadRecord> = emptyList(),
+    val filter: String = "all"
+)
+
+class SaveViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val graph = app as MakaySaveApplication
+    private val scraper = ScraperRepository()
+    val settingsStore = graph.settings
+    val downloadsRepo = graph.downloadsRepo
+    val historyRepo = graph.historyRepo
+    val sessionStore: SessionStore = graph.sessionStore
+    val engine: DownloadManagerEngine = graph.engine
+
+    val settings: StateFlow<SaveSettings> = settingsStore.settings
+    val downloads: StateFlow<List<DownloadRecord>> = downloadsRepo.records
+    val history: StateFlow<List<ResolvedLinkRecord>> = historyRepo.items
+    val active: StateFlow<Map<String, DownloadManagerEngine.ActiveDownload>> = engine.active
+
+    private val _resolve = MutableStateFlow(ResolveUiState())
+    val resolve: StateFlow<ResolveUiState> = _resolve.asStateFlow()
+
+    /** Oturum durumları (platformId -> bağlı mı). */
+    private val _sessions = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val sessions: StateFlow<Map<String, Boolean>> = _sessions.asStateFlow()
+
+    private val _sessionMeta = MutableStateFlow<Map<String, String>>(emptyMap())
+    val sessionMeta: StateFlow<Map<String, String>> = _sessionMeta.asStateFlow()
+
+    private val knownIds = HashSet<String>()
+
+    init {
+        viewModelScope.launch {
+            downloads.collect { list ->
+                val newDone = list.filter { it.status == DownloadRecord.STATUS_DONE && knownIds.add(it.id) }
+                if (newDone.isNotEmpty()) {
+                    _resolve.update { it.copy(infoMessage = "${newDone.size} medya kaydedildi") }
+                }
+            }
+        }
+        refreshSessions()
+    }
+
+    // ---------------------------------------------------------------------
+    // Ayarlar
+    // ---------------------------------------------------------------------
+
+    fun updateSettings(transform: (SaveSettings) -> SaveSettings) = settingsStore.update(transform)
+
+    // ---------------------------------------------------------------------
+    // Bağlantı çözme
+    // ---------------------------------------------------------------------
+
+    fun setInputUrl(value: String) {
+        _resolve.update { it.copy(inputUrl = value, error = null) }
+    }
+
+    /** Panodaki bağlantıyı girdi alanına yapıştırır. */
+    fun pasteFromClipboard(text: String?) {
+        val url = LinkUtils.extractFirstUrl(text) ?: text?.trim().orEmpty()
+        if (url.isNotEmpty()) _resolve.update { it.copy(inputUrl = url, error = null) }
+    }
+
+    fun clearInput() {
+        _resolve.value = ResolveUiState()
+    }
+
+    fun setFilter(type: MediaType?) {
+        _resolve.update { it.copy(filterType = type) }
+    }
+
+    /** Kullanıcı girdisini normalleştirip çözer. */
+    fun analyze(rawInput: String = _resolve.value.inputUrl) {
+        val url = LinkUtils.extractFirstUrl(rawInput)?.let { LinkUtils.parseLink(it) }
+        if (url == null) {
+            _resolve.update { it.copy(error = "Geçerli bir bağlantı bulunamadı") }
+            return
+        }
+        analyzeParsed(url)
+    }
+
+    private fun analyzeParsed(link: ParsedLink) {
+        _resolve.update {
+            it.copy(
+                inputUrl = link.url,
+                analyzing = true,
+                result = null,
+                selectedIds = emptySet(),
+                error = null,
+                webviewUrl = null,
+                filterType = null
+            )
+        }
+        viewModelScope.launch {
+            val quality = settingsStore.get().quality
+            val result = withContext(Dispatchers.IO) {
+                runCatching { scraper.resolve(link.url, quality) }.fold(
+                    onSuccess = { it },
+                    onFailure = { e ->
+                        MediaExtractionResult(
+                            sourceUrl = link.url,
+                            platform = link.platform,
+                            kind = link.kind,
+                            items = emptyList(),
+                            username = link.username,
+                            errorMessage = e.message ?: "Ayrıştırma hatası"
+                        )
+                    }
+                )
+            }
+            val needsWebLogin = result.items.isEmpty() && result.platform != SocialPlatform.GENERIC
+            _resolve.update {
+                it.copy(
+                    analyzing = false,
+                    result = result,
+                    selectedIds = result.items.map { item -> item.id }.toSet(),
+                    webviewUrl = if (needsWebLogin) link.url else null,
+                    error = if (result.items.isEmpty() && !needsWebLogin) (result.errorMessage ?: "Medya bulunamadı") else null
+                )
+            }
+            if (result.items.isNotEmpty()) recordHistory(result)
+        }
+    }
+
+    /**
+     * Gizli WebView'da çalışan JS çıkarıcısının gönderdiği medya listesini uygular.
+     * Hızlı yol sonucuyla birleştirir; çoğunlukla giriş gerektiren içeriklerde gerekir.
+     */
+    fun applyCollectedMedia(pageUrl: String, urls: List<String>, caption: String? = null, username: String? = null) {
+        val link = LinkUtils.parseLink(pageUrl)
+        val quality = settingsStore.get().quality
+        val base = _resolve.value.result ?: MediaExtractionResult(
+            sourceUrl = pageUrl,
+            platform = link.platform,
+            kind = link.kind,
+            items = emptyList(),
+            username = link.username,
+            caption = null
+        )
+        val collected = ScraperRepository.CollectedMedia(urls, pageUrl)
+        val merged = scraper.mergeWithCollected(base, collected, quality)
+        val fixedItems = if (caption != null || username != null) {
+            merged.items.map { it.copy(caption = it.caption ?: caption, username = it.username ?: username) }
+        } else merged.items
+        val final = merged.copy(
+            sourceUrl = pageUrl,
+            items = fixedItems,
+            caption = merged.caption ?: caption,
+            username = merged.username ?: username,
+            requiresLogin = false,
+            errorMessage = null,
+            fetchedAt = System.currentTimeMillis()
+        )
+        _resolve.update {
+            it.copy(
+                analyzing = false,
+                result = final,
+                selectedIds = final.items.map { item -> item.id }.toSet(),
+                webviewUrl = null,
+                error = null
+            )
+        }
+        if (final.items.isNotEmpty()) recordHistory(final)
+    }
+
+    /** WebView medya bulamadıysa gösterilecek mesajı ayarlar. */
+    fun markWebviewEmpty(pageUrl: String) {
+        _resolve.update { state ->
+            if (state.result?.items?.isNotEmpty() == true) state
+            else state.copy(analyzing = false, error = "Bu sayfada medya bulunamadı. Giriş yaptıktan sonra tekrar deneyin.")
+        }
+    }
+
+    fun toggleSelect(itemId: String) {
+        _resolve.update { state ->
+            val next = state.selectedIds.toMutableSet()
+            if (!next.add(itemId)) next.remove(itemId)
+            state.copy(selectedIds = next)
+        }
+    }
+
+    fun selectAll() {
+        _resolve.update { state ->
+            val visible = visibleItems(state)
+            state.copy(selectedIds = state.selectedIds + visible.map { it.id })
+        }
+    }
+
+    fun clearSelection() {
+        _resolve.update { it.copy(selectedIds = emptySet()) }
+    }
+
+    fun visibleItems(state: ResolveUiState): List<MediaItem> {
+        val items = state.result?.items ?: return emptyList()
+        val filter = state.filterType ?: return items
+        return items.filter { it.type == filter }
+    }
+
+    /** Seçilen (veya tüm) medyayı indirme kuyruğuna ekler. */
+    fun downloadSelected(all: Boolean = false) {
+        val state = _resolve.value
+        val items = visibleItems(state).filter { all || it.id in state.selectedIds }
+        if (items.isEmpty()) {
+            _resolve.update { it.copy(infoMessage = "İndirilecek medya seçilmedi") }
+            return
+        }
+        val sourceUrl = state.result?.sourceUrl ?: state.inputUrl
+        val records = items.map { DownloadRecord.newFor(it, sourceUrl) }
+        engine.enqueue(records)
+        _resolve.update { it.copy(infoMessage = "İndirme başlatıldı: ${records.size} dosya") }
+    }
+
+    fun consumeInfoMessage() {
+        _resolve.update { it.copy(infoMessage = null) }
+    }
+
+    // ---------------------------------------------------------------------
+    // Profil listeleme (WebView'dan toplanan gönderi bağlantıları)
+    // ---------------------------------------------------------------------
+
+    /**
+     * WebView'da profil sayfasından toplanan gönderi bağlantılarını listeleme sonucuna çevirir.
+     * Her gönderi bir MediaItem'dir; tek seçimle gönderi bağlantısı çözülebilir.
+     */
+    fun applyProfilePostLinks(
+        profileUrl: String,
+        platformId: String,
+        username: String?,
+        postUrls: List<String>,
+        nextCursor: String? = null,
+        hasMore: Boolean = false,
+        replace: Boolean = true
+    ) {
+        val platform = SocialPlatform.fromId(platformId)
+        val link = LinkUtils.parseLink(profileUrl)
+        val quality = settingsStore.get().quality
+        val newItems = postUrls.distinct().mapIndexed { idx, postUrl ->
+            val postLink = LinkUtils.parseLink(postUrl)
+            val shortcode = postLink.shortcode ?: postUrl.hashCode().toString()
+            MediaItem(
+                id = "${platform.id}_post_$shortcode",
+                platform = platform,
+                type = if (postLink.kind == LinkKind.REEL || postLink.kind == LinkKind.SHORT) MediaType.VIDEO else MediaType.PHOTO,
+                url = postUrl,
+                thumbnailUrl = null,
+                caption = null,
+                username = username ?: postLink.username,
+                shortcode = shortcode,
+                permalink = postUrl,
+                variants = emptyList(),
+                isCarouselChild = false
+            )
+        }
+        _resolve.update { state ->
+            val previous = if (replace) emptyList() else (state.result?.items ?: emptyList())
+            val merged = (previous + newItems).distinctBy { it.id }
+            val result = MediaExtractionResult(
+                sourceUrl = profileUrl,
+                platform = platform,
+                kind = LinkKind.PROFILE,
+                items = merged,
+                username = username ?: link.username,
+                nextCursor = nextCursor,
+                hasMore = hasMore,
+                fetchedAt = System.currentTimeMillis()
+            )
+            state.copy(
+                inputUrl = profileUrl,
+                result = result,
+                analyzing = false,
+                selectedIds = state.selectedIds + newItems.map { it.id }.filter { nid -> state.selectedIds.isEmpty() || replace }.toSet(),
+                webviewUrl = null,
+                error = null
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // İndirme işlemleri
+    // ---------------------------------------------------------------------
+
+    fun cancelDownload(id: String) = engine.cancel(id)
+
+    fun retryDownload(record: DownloadRecord) = engine.retry(record)
+
+    fun removeDownload(id: String) = downloadsRepo.remove(id)
+
+    fun clearCompleted() = downloadsRepo.clearCompleted()
+
+    fun cancelAllDownloads() = engine.cancelAll()
+
+    // ---------------------------------------------------------------------
+    // Oturum / hesap işlemleri
+    // ---------------------------------------------------------------------
+
+    fun refreshSessions() {
+        val map = mutableMapOf<String, Boolean>()
+        val meta = mutableMapOf<String, String>()
+        SocialPlatform.loginPlatforms.forEach { p ->
+            map[p.id] = sessionStore.hasSession(p.id)
+            val user = sessionStore.username(p.id)
+            if (user.isNotBlank()) meta[p.id] = user
+        }
+        _sessions.value = map
+        _sessionMeta.value = meta
+    }
+
+    /** WebView girişinden sonra çağrılır; çerezleri kalıcı hale getirir. */
+    fun onWebLoginFinished(platformId: String, username: String? = null) {
+        val platform = SocialPlatform.fromId(platformId)
+        sessionStore.persist(platformId)
+        if (!username.isNullOrBlank()) sessionStore.setUsername(platformId, username)
+        refreshSessions()
+        _resolve.update { it.copy(infoMessage = "${platform.displayName} hesabı bağlandı") }
+    }
+
+    fun disconnectAccount(platformId: String) {
+        sessionStore.clearPlatform(platformId)
+        refreshSessions()
+    }
+
+    fun clearAllSessions() {
+        sessionStore.clearAll()
+        refreshSessions()
+    }
+
+    fun clearHistory() = historyRepo.clear()
+
+    fun removeHistory(id: String) = historyRepo.remove(id)
+
+    private fun recordHistory(result: MediaExtractionResult) {
+        historyRepo.add(
+            ResolvedLinkRecord(
+                id = result.sourceUrl.hashCode().toString() + "_" + result.fetchedAt,
+                url = result.sourceUrl,
+                platformId = result.platform.id,
+                kind = result.kind.name,
+                title = result.caption ?: result.items.firstOrNull()?.caption,
+                thumbnailUrl = result.items.firstOrNull()?.thumbnailUrl ?: result.items.firstOrNull()?.url,
+                mediaCount = result.items.size,
+                timestamp = result.fetchedAt
+            )
+        )
+    }
+
+    fun formatTime(millis: Long): String = FormatUtils.relativeTime(millis)
+
+    class Factory(private val application: Application) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(SaveViewModel::class.java)) return SaveViewModel(application) as T
+            throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
+        }
+    }
+}

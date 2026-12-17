@@ -1,0 +1,905 @@
+package com.makay.save.parser
+
+import com.google.gson.JsonObject
+import com.makay.save.data.model.LinkKind
+import com.makay.save.data.model.MediaItem
+import com.makay.save.data.model.MediaType
+import com.makay.save.data.model.MediaVariant
+import com.makay.save.data.model.ParsedLink
+import com.makay.save.data.model.SocialPlatform
+import org.jsoup.Jsoup
+
+/**
+ * Platforma özel ayrıştırıcılar.
+ * Her ayrıştırıcı hem gömülü JSON (script) hem de meta etiketleri / DOM üzerinden medya çeker.
+ */
+internal object InstagramParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val jsonObjects = JsonWalker.allJsonObjects(html)
+        val shared = jsonObjects.firstOrNull { it.has("shortcode_media") } ?: jsonObjects.firstOrNull { it.has("entry_data") } ?: jsonObjects.firstOrNull()
+
+        var rootUser: String? = null
+        if (shared != null) {
+            rootUser = JsonWalker.firstString(JsonWalker.findFirstObject(shared) { it.has("owner") && it.get("owner")?.isJsonObject == true }, listOf("username"))
+            extractFromJson(shared, link, quality, items)
+        }
+        val withUser = if (rootUser != null) items.map { it.copy(username = it.username ?: rootUser) } else items
+        items.clear(); items.addAll(withUser)
+        extractFromMeta(html, link, quality, items)
+        extractFromInlineRegex(html, link, quality, items)
+
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun extractCaption(root: JsonObject): String? {
+        val edges = JsonWalker.findFirstObject(root) { o ->
+            val e = o.get("edges")
+            e != null && e.isJsonArray && e.asJsonArray.any { edge ->
+                edge.isJsonObject && edge.asJsonObject.get("node")?.isJsonObject == true &&
+                    edge.asJsonObject.getAsJsonObject("node").has("text")
+            }
+        }
+        val edgeText = edges?.get("edges")?.asJsonArray?.firstOrNull()?.asJsonObject
+            ?.get("node")?.asJsonObject?.get("text")?.takeIf { it.isJsonPrimitive }?.asString
+        if (!edgeText.isNullOrBlank()) return edgeText
+        return JsonWalker.findFirstObject(root) { o ->
+            val c = o.get("caption")
+            c != null && c.isJsonObject && c.asJsonObject.get("text")?.isJsonPrimitive == true
+        }?.get("caption")?.asJsonObject?.get("text")?.asString
+    }
+
+    private fun extractFromJson(root: JsonObject, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
+        val mediaObjs = JsonWalker.findAllObjects(root) { o ->
+            o.has("video_url") || o.has("video_versions") || o.has("playable_url") ||
+                o.has("carousel_media") || o.has("image_versions2")
+        }
+        mediaObjs.forEach { o ->
+            if (o.has("carousel_media") && o.get("carousel_media").isJsonArray) {
+                val arr = o.getAsJsonArray("carousel_media")
+                arr.forEach { child ->
+                    if (child.isJsonObject) extractMediaNode(child.asJsonObject, link, quality, out, isChild = true)
+                }
+            } else {
+                extractMediaNode(o, link, quality, out, isChild = false)
+            }
+        }
+    }
+
+    private fun extractMediaNode(node: JsonObject, link: ParsedLink, quality: String, out: MutableList<MediaItem>, isChild: Boolean) {
+        val videoArr = node.get("video_versions")?.takeIf { it.isJsonArray }?.asJsonArray
+        val playable = JsonWalker.firstString(node, listOf("video_url", "playable_url", "playable_url_quality_hd"))
+        val username = JsonWalker.firstString(node, listOf("username", "owner_username"))
+            ?: JsonWalker.firstString(node.get("owner")?.takeIf { it.isJsonObject }?.asJsonObject, listOf("username"))
+            ?: link.username
+        val shortcode = JsonWalker.firstString(node, listOf("code", "shortcode")) ?: link.shortcode
+        val caption = extractCaption(node)
+        val thumb = JsonWalker.firstString(node, listOf("display_url", "thumbnail_url"))
+            ?: firstCandidateUrl(node)
+
+        if ((videoArr != null && videoArr.size() > 0) || playable != null) {
+            val variants = mutableListOf<MediaVariant>()
+            var bestUrl = playable
+            var bestWidth = 0
+            videoArr?.forEach { v ->
+                if (v.isJsonObject) {
+                    val u = JsonWalker.firstString(v, listOf("url"))
+                    val w = JsonWalker.firstInt(v, listOf("width")) ?: 0
+                    val h = JsonWalker.firstInt(v, listOf("height"))
+                    if (u != null) {
+                        variants.add(MediaVariant(url = u, width = w, height = h, type = MediaType.VIDEO, quality = "${w}p"))
+                        if (w >= bestWidth) { bestWidth = w; bestUrl = u }
+                    }
+                }
+            }
+            if (bestUrl != null) {
+                out.add(
+                    MediaItem(
+                        id = "${SocialPlatform.INSTAGRAM.id}_${bestUrl.hashCode()}",
+                        platform = SocialPlatform.INSTAGRAM,
+                        type = MediaType.VIDEO,
+                        url = ParserHelpers.applyQuality(bestUrl, quality),
+                        thumbnailUrl = thumb,
+                        caption = caption,
+                        username = username,
+                        shortcode = shortcode,
+                        permalink = link.url,
+                        width = bestWidth.takeIf { it > 0 },
+                        variants = variants,
+                        isCarouselChild = isChild
+                    )
+                )
+            }
+        } else {
+            val candidates = mutableListOf<MediaVariant>()
+            var bestUrl: String? = null
+            var bestWidth = 0
+            val candidatesArr = JsonWalker.arrayOf(JsonWalker.firstObject(node, listOf("image_versions2", "image_candidates")), "candidates")
+                ?: node.get("image_versions2")?.takeIf { it.isJsonObject }?.asJsonObject?.get("candidates")?.takeIf { it.isJsonArray }?.asJsonArray
+            candidatesArr?.forEach { c ->
+                if (c.isJsonObject) {
+                    val u = JsonWalker.firstString(c, listOf("url"))
+                    val w = JsonWalker.firstInt(c, listOf("width")) ?: 0
+                    val h = JsonWalker.firstInt(c, listOf("height"))
+                    if (u != null) {
+                        candidates.add(MediaVariant(url = u, width = w, height = h, type = MediaType.PHOTO, quality = "${w}px"))
+                        if (w >= bestWidth) { bestWidth = w; bestUrl = u }
+                    }
+                }
+            }
+            val displayUrl = JsonWalker.firstString(node, listOf("display_url"))
+            if (displayUrl != null && bestUrl == null) bestUrl = displayUrl
+            if (bestUrl != null) {
+                out.add(
+                    MediaItem(
+                        id = "${SocialPlatform.INSTAGRAM.id}_${bestUrl.hashCode()}",
+                        platform = SocialPlatform.INSTAGRAM,
+                        type = MediaType.PHOTO,
+                        url = ParserHelpers.applyQuality(bestUrl, quality),
+                        thumbnailUrl = displayUrl ?: thumb,
+                        caption = caption,
+                        username = username,
+                        shortcode = shortcode,
+                        permalink = link.url,
+                        width = bestWidth.takeIf { it > 0 },
+                        variants = candidates,
+                        isCarouselChild = isChild
+                    )
+                )
+            }
+        }
+    }
+
+    private fun firstCandidateUrl(node: JsonObject): String? {
+        val iv = node.get("image_versions2")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val arr = JsonWalker.arrayOf(iv, "candidates") ?: return null
+        return JsonWalker.listOf(arr).firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.get("url")?.takeIf { it.isJsonPrimitive }?.asString
+    }
+
+    private fun extractFromMeta(html: String, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
+        val doc = runCatching { Jsoup.parse(html) }.getOrNull() ?: return
+        val metas = doc.select("meta[property], meta[name]")
+        val title = doc.selectFirst("meta[property=og:title]")?.attr("content")
+            ?: doc.selectFirst("meta[name=twitter:title]")?.attr("content")
+        fun metaContent(vararg keys: String): String? {
+            keys.forEach { key ->
+                metas.firstOrNull { it.attr("property") == key || it.attr("name") == key }
+                    ?.attr("content")?.takeIf { it.isNotBlank() }?.let { return unescapeHtml(it) }
+            }
+            return null
+        }
+        val desc = metaContent("og:description", "twitter:description")
+        val video = metaContent("og:video", "og:video:url", "og:video:secure_url", "twitter:player:stream")
+        val image = metaContent("og:image", "og:image:url", "twitter:image")
+        if (video != null && video.startsWith("http")) {
+            out.add(
+                MediaItem(
+                    id = "${SocialPlatform.INSTAGRAM.id}_og_video_${video.hashCode()}",
+                    platform = SocialPlatform.INSTAGRAM,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(video, quality),
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = link.username,
+                    shortcode = link.shortcode,
+                    permalink = link.url
+                )
+            )
+        } else if (image != null && image.startsWith("http") && out.isEmpty() && link.kind != LinkKind.PROFILE) {
+            out.add(
+                MediaItem(
+                    id = "${SocialPlatform.INSTAGRAM.id}_og_image_${image.hashCode()}",
+                    platform = SocialPlatform.INSTAGRAM,
+                    type = MediaType.PHOTO,
+                    url = ParserHelpers.applyQuality(image, quality),
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = link.username,
+                    shortcode = link.shortcode,
+                    permalink = link.url
+                )
+            )
+        }
+    }
+
+    /** Sayfada gömülü JSON olmasa bile CDN URL'lerini yakala (küçük başarı şansı). */
+    private fun extractFromInlineRegex(html: String, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
+        if (out.isNotEmpty()) return
+        val urls = Regex("\"https:[^\"]*(?:scontent|cdninstagram)[^\"]*\"")
+            .findAll(html).map { it.value.trim('"').replace("\\/", "/").replace("\\u0026", "&") }
+            .filter { !it.contains("150x150") && !it.contains("s150x150") }
+            .distinct().take(12).toList()
+        urls.forEachIndexed { idx, u ->
+            val type = if (u.contains(".mp4")) MediaType.VIDEO else MediaType.PHOTO
+            out.add(
+                MediaItem(
+                    id = "${SocialPlatform.INSTAGRAM.id}_inline_$idx",
+                    platform = SocialPlatform.INSTAGRAM,
+                    type = type,
+                    url = u,
+                    thumbnailUrl = if (type == MediaType.VIDEO) null else u,
+                    caption = null,
+                    username = link.username,
+                    shortcode = link.shortcode,
+                    permalink = link.url
+                )
+            )
+        }
+    }
+}
+
+internal object TikTokParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val jsonObjects = JsonWalker.allJsonObjects(html)
+        val root = jsonObjects.firstOrNull { it.has("__DEFAULT_SCOPE__") } ?: jsonObjects.firstOrNull()
+
+        if (root != null) {
+            val detail = JsonWalker.findFirstObject(root) { o ->
+                (o.has("itemInfo") && o.get("itemInfo")?.isJsonObject == true && o.getAsJsonObject("itemInfo").has("itemStruct")) ||
+                    o.has("itemList") || o.has("itemInfoList")
+            }
+            val itemList = detail?.let { d ->
+                when {
+                    d.has("itemInfo") && d.getAsJsonObject("itemInfo").has("itemStruct") ->
+                        listOf(d.getAsJsonObject("itemInfo").getAsJsonObject("itemStruct"))
+                    d.has("itemList") && d.get("itemList").isJsonArray ->
+                        JsonWalker.listOf(d.getAsJsonArray("itemList")).mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
+                    d.has("itemInfoList") && d.get("itemInfoList").isJsonArray ->
+                        JsonWalker.listOf(d.getAsJsonArray("itemInfoList")).mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
+                    else -> emptyList()
+                }
+            } ?: emptyList()
+            itemList.forEach { item -> extractItem(item, link, quality, items) }
+        }
+
+        if (items.isEmpty()) {
+            JsonWalker.parse(html)?.let { root2 ->
+                JsonWalker.findAllObjects(root2, limit = 400) { o -> o.has("video") || o.has("playAddr") || o.has("imagePost") }.forEach { o ->
+                    extractItem(o, link, quality, items)
+                }
+            }
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun extractItem(item: JsonObject, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
+        val author = item.get("author")?.takeIf { it.isJsonObject }?.asJsonObject
+        val username = JsonWalker.firstString(author, listOf("uniqueId", "nickname")) ?: link.username
+        val caption = JsonWalker.firstString(item, listOf("desc", "title"))
+        val id = JsonWalker.firstString(item, listOf("id"))
+        val permalink = if (id != null && username != null) "https://www.tiktok.com/@$username/video/$id" else link.url
+
+        val video = item.get("video")?.takeIf { it.isJsonObject }?.asJsonObject
+        if (video != null) {
+            val playAddr = JsonWalker.firstString(video, listOf("playAddr"))
+            val downloadAddr = JsonWalker.firstString(video, listOf("downloadAddr"))
+            val cover = JsonWalker.firstString(video, listOf("cover", "originCover", "dynamicCover"))
+            val bitrateInfo = JsonWalker.arrayOf(video, "bitrateInfo")
+            val variants = mutableListOf<MediaVariant>()
+            var bestUrl: String? = null
+            var bestScore = -1L
+            bitrateInfo?.forEach { b ->
+                if (b.isJsonObject) {
+                    val bo = b.asJsonObject
+                    val playAddrObj = bo.get("PlayAddr")?.takeIf { it.isJsonObject }?.asJsonObject
+                    val urls = mutableListOf<String>()
+                    JsonWalker.arrayOf(playAddrObj, "UrlList")?.forEach { u -> if (u.isJsonPrimitive) urls.add(u.asString) }
+                    JsonWalker.firstString(playAddrObj, listOf("Uri"))?.let { urls.add(it) }
+                    val bitrate = JsonWalker.firstLong(bo, listOf("Bitrate"))
+                    urls.forEach { u ->
+                        variants.add(MediaVariant(url = u, type = MediaType.VIDEO, quality = if (bitrate != null) "${bitrate / 1024} kbps" else ""))
+                        if ((bitrate ?: 0) >= bestScore) { bestScore = bitrate ?: 0; bestUrl = u }
+                    }
+                }
+            }
+            val chosenVideo = bestUrl ?: downloadAddr ?: playAddr
+            if (!chosenVideo.isNullOrBlank()) {
+                out.add(
+                    MediaItem(
+                        id = "${SocialPlatform.TIKTOK.id}_${id ?: chosenVideo.hashCode()}",
+                        platform = SocialPlatform.TIKTOK,
+                        type = MediaType.VIDEO,
+                        url = ParserHelpers.applyQuality(chosenVideo, quality),
+                        thumbnailUrl = cover,
+                        caption = caption,
+                        username = username,
+                        shortcode = id,
+                        permalink = permalink,
+                        durationMs = JsonWalker.firstLong(video, listOf("duration"))?.times(1000),
+                        width = JsonWalker.firstInt(video, listOf("width")),
+                        height = JsonWalker.firstInt(video, listOf("height")),
+                        variants = variants
+                    )
+                )
+            }
+        }
+        val imagePost = item.get("imagePost")?.takeIf { it.isJsonObject }?.asJsonObject
+        val images = JsonWalker.arrayOf(imagePost, "images")
+        images?.forEachIndexed { idx, img ->
+            if (img.isJsonObject) {
+                val io = img.asJsonObject
+                val imageUrls = JsonWalker.arrayOf(io, "imageURL")
+                val url = imageUrls?.let { arr ->
+                    JsonWalker.listOf(arr).mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }.lastOrNull()
+                } ?: JsonWalker.firstString(io, listOf("imageURL", "url"))
+                if (url != null) {
+                    out.add(
+                        MediaItem(
+                            id = "${SocialPlatform.TIKTOK.id}_img_${id ?: url.hashCode()}_$idx",
+                            platform = SocialPlatform.TIKTOK,
+                            type = MediaType.PHOTO,
+                            url = url,
+                            thumbnailUrl = url,
+                            caption = caption,
+                            username = username,
+                            shortcode = id,
+                            permalink = permalink,
+                            isCarouselChild = idx > 0
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal object FacebookParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val url = link.url
+        val title = Regex("<title[^>]*>([^<]+)</title>").find(html)?.groupValues?.getOrNull(1)?.trim()
+        val desc = metaContent(html, "og:description") ?: title
+        val username = link.username ?: Regex("m\\.facebook\\.com/([A-Za-z0-9._-]+)").find(html)?.groupValues?.getOrNull(1)
+
+        val videoRegexes = listOf(
+            Regex("\"hd_src\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("\"sd_src\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("\"browser_native_hd_url\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("\"browser_native_sd_url\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("\"playable_url_quality_hd\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("\"playable_url\"\\s*:\\s*\"([^\"]+)\"")
+        )
+        val videoUrls = mutableListOf<String>()
+        videoRegexes.forEach { rx ->
+            rx.findAll(html).forEach { m ->
+                val u = ScraperRepository.unescapeJsonString(m.groupValues[1])
+                if (u.startsWith("http") && u !in videoUrls) videoUrls.add(u)
+            }
+        }
+        val videoBest = videoUrls.firstOrNull()
+        if (videoBest != null) {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.FACEBOOK.id}_${videoBest.hashCode()}",
+                    platform = SocialPlatform.FACEBOOK,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(videoBest, quality),
+                    thumbnailUrl = metaContent(html, "og:image"),
+                    caption = desc,
+                    username = username,
+                    shortcode = link.shortcode,
+                    permalink = url,
+                    variants = videoUrls.mapIndexed { i, u ->
+                        MediaVariant(url = u, type = MediaType.VIDEO, quality = if (i == 0) "HD" else "SD")
+                    }
+                )
+            )
+        }
+
+        val ogImage = metaContent(html, "og:image")
+        val imageRegex = Regex("\"https:[^\"]*(?:fbcdn)[^\"]*\\.(?:jpg|jpeg|png|webp)[^\"]*\"")
+        val cdnImages = imageRegex.findAll(html)
+            .map { ScraperRepository.unescapeJsonString(it.value.trim('"')) }
+            .distinct()
+            .filter { !it.contains("emoji") && !it.contains("rsrc.php") }
+            .take(8).toList()
+
+        if (items.isEmpty()) {
+            val chosen = ogImage ?: cdnImages.firstOrNull()
+            if (chosen != null) {
+                items.add(
+                    MediaItem(
+                        id = "${SocialPlatform.FACEBOOK.id}_${chosen.hashCode()}",
+                        platform = SocialPlatform.FACEBOOK,
+                        type = MediaType.PHOTO,
+                        url = ParserHelpers.applyQuality(chosen, quality),
+                        thumbnailUrl = chosen,
+                        caption = desc,
+                        username = username,
+                        shortcode = link.shortcode,
+                        permalink = url,
+                        variants = cdnImages.map { MediaVariant(url = it, type = MediaType.PHOTO) }
+                    )
+                )
+            }
+        } else if (ogImage != null && cdnImages.size > 1) {
+            cdnImages.drop(1).forEachIndexed { idx, u ->
+                if (u != ogImage) {
+                    items.add(
+                        MediaItem(
+                            id = "${SocialPlatform.FACEBOOK.id}_img_$idx",
+                            platform = SocialPlatform.FACEBOOK,
+                            type = MediaType.PHOTO,
+                            url = u,
+                            thumbnailUrl = u,
+                            caption = desc,
+                            username = username,
+                            shortcode = link.shortcode,
+                            permalink = url,
+                            isCarouselChild = true
+                        )
+                    )
+                }
+            }
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun metaContent(html: String, property: String): String? {
+        val rx = Regex("""<meta[^>]+(?:property|name)=["']${Regex.escape(property)}["'][^>]+content=["']([^"']+)["']""")
+        return rx.find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${Regex.escape(property)}["']""")
+                .find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+    }
+}
+
+internal object TwitterParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val ogVideo = metaContent(html, "og:video") ?: metaContent(html, "og:video:url") ?: metaContent(html, "twitter:player:stream")
+        val ogImage = metaContent(html, "og:image") ?: metaContent(html, "twitter:image")
+        val desc = metaContent(html, "og:description") ?: metaContent(html, "twitter:description")
+        val username = link.username ?: Regex("x\\.com/([A-Za-z0-9_]+)/status").find(link.url)?.groupValues?.getOrNull(1)
+
+        val jsonObjects = JsonWalker.allJsonObjects(html)
+        val variantList = mutableListOf<MediaVariant>()
+        val tweetIds = mutableListOf<String>()
+        jsonObjects.forEach { obj ->
+            JsonWalker.findAllObjects(obj, limit = 400) { o -> o.has("video_info") && o.get("video_info")?.isJsonObject == true }.forEach { nested ->
+                JsonWalker.firstString(nested, listOf("id", "rest_id"))?.let { if (it !in tweetIds) tweetIds.add(it) }
+                JsonWalker.arrayOf(nested.getAsJsonObject("video_info"), "variants")?.forEach { v ->
+                    if (v.isJsonObject) {
+                        val vo = v.asJsonObject
+                        val u = JsonWalker.firstString(vo, listOf("url")) ?: return@forEach
+                        val ct = JsonWalker.firstString(vo, listOf("content_type")) ?: ""
+                        if (ct.contains("mp4") && !ct.contains("mpegurl")) {
+                            variantList.add(MediaVariant(url = u, type = MediaType.VIDEO, quality = ct.substringAfter("video/")))
+                        }
+                    }
+                }
+            }
+            // medya_photo deseni
+            JsonWalker.findAllObjects(obj) { o -> o.has("media_photo") || o.has("picture") }.forEach { nested ->
+                JsonWalker.findAllObjects(nested, limit = 400) { o ->
+                    o.has("original_info") || (o.has("media_url_https"))
+                }.forEach { p ->
+                    val u = JsonWalker.firstString(p, listOf("media_url_https", "url"))
+                    if (u != null && u.contains("pbs.twimg.com/media")) {
+                        val full = if (u.contains("?")) u.substringBefore("?").replace(Regex("name=\\w+"), "name=large") else "$u?name=large"
+                        val w = JsonWalker.firstInt(p.get("original_info"), listOf("width"))
+                        val h = JsonWalker.firstInt(p.get("original_info"), listOf("height"))
+                        if (variantList.none { it.url == full }) {
+                            // Fotoğrafları varyant listesinin sonuna eklemek yerine ayrı öğe olarak ekle
+                            items.add(
+                                MediaItem(
+                                    id = "${SocialPlatform.TWITTER.id}_photo_${full.hashCode()}",
+                                    platform = SocialPlatform.TWITTER,
+                                    type = MediaType.PHOTO,
+                                    url = full,
+                                    thumbnailUrl = u,
+                                    caption = desc,
+                                    username = username,
+                                    shortcode = tweetIds.lastOrNull() ?: link.shortcode,
+                                    permalink = link.url,
+                                    width = w,
+                                    height = h
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        var bestVideo: String? = null
+        if (variantList.isNotEmpty()) {
+            bestVideo = variantList.maxByOrNull { v ->
+                val u = v.url
+                when {
+                    u.contains("1280x720") || u.contains("1920x1080") || u.contains("1080x") || u.contains("high") -> 100
+                    u.contains("720x") -> 50
+                    else -> 1
+                }
+            }?.url
+        }
+        if (bestVideo == null && ogVideo != null && ogVideo.contains(".mp4")) bestVideo = ogVideo
+        if (bestVideo != null) {
+            items.add(
+                0,
+                MediaItem(
+                    id = "${SocialPlatform.TWITTER.id}_${bestVideo.hashCode()}",
+                    platform = SocialPlatform.TWITTER,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(bestVideo, quality),
+                    thumbnailUrl = ogImage,
+                    caption = desc,
+                    username = username,
+                    shortcode = tweetIds.lastOrNull() ?: link.shortcode,
+                    permalink = link.url,
+                    variants = variantList
+                )
+            )
+        } else if (items.isEmpty() && ogImage != null) {
+            val fullSize = ogImage.replace("name=small", "name=large").replace("name=medium", "name=large")
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.TWITTER.id}_${fullSize.hashCode()}",
+                    platform = SocialPlatform.TWITTER,
+                    type = MediaType.PHOTO,
+                    url = fullSize,
+                    thumbnailUrl = ogImage,
+                    caption = desc,
+                    username = username,
+                    shortcode = link.shortcode,
+                    permalink = link.url
+                )
+            )
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun metaContent(html: String, property: String): String? {
+        val rx = Regex("""<meta[^>]+(?:property|name)=["']${Regex.escape(property)}["'][^>]+content=["']([^"']+)["']""")
+        return rx.find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+    }
+}
+
+internal object YouTubeParser {
+
+    fun parse(html: String, link: ParsedLink, videoId: String, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val title = metaContent(html, "og:title") ?: Regex("<title[^>]*>([^<]+)</title>").find(html)?.groupValues?.getOrNull(1)?.removeSuffix(" - YouTube")
+        val thumb = metaContent(html, "og:image") ?: "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg"
+        val playability = Regex("\"playabilityStatus\"\\s*:\\s*\\{[^}]*\"status\"\\s*:\\s*\"([A-Z_]+)\"").find(html)?.groupValues?.getOrNull(1)
+
+        val jsonObjects = JsonWalker.allJsonObjects(html)
+        val variants = mutableListOf<MediaVariant>()
+        val audioVariants = mutableListOf<MediaVariant>()
+
+        fun addFormat(f: JsonObject) {
+            val mime = JsonWalker.firstString(f, listOf("mimeType")) ?: ""
+            val url = JsonWalker.firstString(f, listOf("url")) ?: return
+            val w = JsonWalker.firstInt(f, listOf("width"))
+            val h = JsonWalker.firstInt(f, listOf("height"))
+            val label = JsonWalker.firstString(f, listOf("qualityLabel")) ?: mime.substringAfter('/').substringBefore(';')
+            when {
+                mime.startsWith("video/") && !mime.contains("webm") ->
+                    variants.add(MediaVariant(url = url, width = w, height = h, type = MediaType.VIDEO, quality = label, label = label))
+                mime.startsWith("audio/") ->
+                    audioVariants.add(MediaVariant(url = url, type = MediaType.AUDIO, quality = label, label = label))
+            }
+        }
+
+        jsonObjects.forEach { obj ->
+            JsonWalker.findAllObjects(obj, limit = 400) { o -> o.has("adaptiveFormats") || o.has("formats") }.forEach { nested ->
+                JsonWalker.arrayOf(nested, "adaptiveFormats")?.forEach { if (it.isJsonObject) addFormat(it.asJsonObject) }
+                JsonWalker.arrayOf(nested, "formats")?.forEach { if (it.isJsonObject) addFormat(it.asJsonObject) }
+            }
+        }
+
+        if (variants.isNotEmpty()) {
+            val best = variants.maxByOrNull { v -> ((v.height ?: 0).toLong() * 1000 + (v.width ?: 0)) }
+            if (best != null) {
+                items.add(
+                    MediaItem(
+                        id = "${SocialPlatform.YOUTUBE.id}_${videoId}",
+                        platform = SocialPlatform.YOUTUBE,
+                        type = MediaType.VIDEO,
+                        url = ParserHelpers.applyQuality(best.url, quality),
+                        thumbnailUrl = thumb,
+                        caption = title,
+                        shortcode = videoId,
+                        permalink = "https://www.youtube.com/watch?v=$videoId",
+                        width = best.width,
+                        height = best.height,
+                        variants = variants.distinctBy { it.url }
+                    )
+                )
+            }
+        }
+        if (audioVariants.isNotEmpty()) {
+            val audio = audioVariants.maxByOrNull { it.quality.length }
+            if (audio != null) {
+                items.add(
+                    MediaItem(
+                        id = "${SocialPlatform.YOUTUBE.id}_audio_${videoId}",
+                        platform = SocialPlatform.YOUTUBE,
+                        type = MediaType.AUDIO,
+                        url = audio.url,
+                        thumbnailUrl = thumb,
+                        caption = (title ?: "") + " (ses)",
+                        shortcode = videoId,
+                        permalink = "https://www.youtube.com/watch?v=$videoId",
+                        variants = audioVariants.distinctBy { it.url }
+                    )
+                )
+            }
+        }
+        if (items.isEmpty() && playability == "OK") {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.YOUTUBE.id}_thumb_$videoId",
+                    platform = SocialPlatform.YOUTUBE,
+                    type = MediaType.PHOTO,
+                    url = "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg",
+                    thumbnailUrl = thumb,
+                    caption = title,
+                    shortcode = videoId,
+                    permalink = "https://www.youtube.com/watch?v=$videoId"
+                )
+            )
+        }
+        return items
+    }
+
+    private fun metaContent(html: String, property: String): String? {
+        val rx = Regex("""<meta[^>]+(?:property|name)=["']${Regex.escape(property)}["'][^>]+content=["']([^"']+)["']""")
+        return rx.find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+    }
+}
+
+internal object PinterestParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val ogImage = metaContent(html, "og:image")
+        val ogVideo = metaContent(html, "og:video") ?: metaContent(html, "og:video:url")
+        val desc = metaContent(html, "og:description") ?: metaContent(html, "twitter:description")
+
+        val jsonUrl = Regex("\"(?:url|video_url)\"\\s*:\\s*\"(https:[^\"]+\\.(?:mp4|m3u8)[^\"]*)\"").findAll(html)
+            .map { ScraperRepository.unescapeJsonString(it.groupValues[1]) }.distinct().toList()
+        val videoUrl = ogVideo ?: jsonUrl.firstOrNull()
+        if (videoUrl != null && !videoUrl.contains("m3u8")) {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.PINTEREST.id}_${videoUrl.hashCode()}",
+                    platform = SocialPlatform.PINTEREST,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(videoUrl, quality),
+                    thumbnailUrl = ogImage,
+                    caption = desc,
+                    username = link.username,
+                    shortcode = link.shortcode,
+                    permalink = link.url
+                )
+            )
+        }
+        if (ogImage != null && items.isEmpty()) {
+            val origin = ogImage.replace("236x", "originals")
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.PINTEREST.id}_${origin.hashCode()}",
+                    platform = SocialPlatform.PINTEREST,
+                    type = MediaType.PHOTO,
+                    url = origin,
+                    thumbnailUrl = ogImage,
+                    caption = desc,
+                    username = link.username,
+                    shortcode = link.shortcode,
+                    permalink = link.url,
+                    variants = listOf(
+                        MediaVariant(url = origin, type = MediaType.PHOTO, quality = "orijinal"),
+                        MediaVariant(url = ogImage, type = MediaType.PHOTO, quality = "küçük")
+                    )
+                )
+            )
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun metaContent(html: String, property: String): String? {
+        val rx = Regex("""<meta[^>]+(?:property|name)=["']${Regex.escape(property)}["'][^>]+content=["']([^"']+)["']""")
+        return rx.find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+    }
+}
+
+internal object RedditParser {
+
+    fun parse(text: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val posts = mutableListOf<JsonObject>()
+        JsonWalker.parse(text)?.let { root ->
+            if (root.isJsonObject) {
+                val listing = root.asJsonObject.get("data")?.takeIf { it.isJsonObject }?.asJsonObject
+                JsonWalker.arrayOf(listing, "children")?.forEach { c ->
+                    if (c.isJsonObject) {
+                        c.asJsonObject.get("data")?.takeIf { it.isJsonObject }?.asJsonObject?.let { posts.add(it) }
+                    }
+                }
+            } else if (root.isJsonArray) {
+                root.asJsonArray.forEach { entry ->
+                    if (entry.isJsonObject) {
+                        val listing = entry.asJsonObject.get("data")?.takeIf { it.isJsonObject }?.asJsonObject
+                        JsonWalker.arrayOf(listing, "children")?.forEach { c ->
+                            if (c.isJsonObject) {
+                                c.asJsonObject.get("data")?.takeIf { it.isJsonObject }?.asJsonObject?.let { posts.add(it) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        posts.forEach { post ->
+            val title = JsonWalker.firstString(post, listOf("title"))
+            val author = JsonWalker.firstString(post, listOf("author"))
+            val permalink = JsonWalker.firstString(post, listOf("permalink"))
+            val postUrl = if (permalink != null) "https://www.reddit.com$permalink" else link.url
+            val isVideo = JsonWalker.firstBool(post, listOf("is_video")) == true
+            if (isVideo) {
+                val redditVideo = post.get("secure_media")?.takeIf { it.isJsonObject }?.asJsonObject
+                    ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
+                    ?: post.get("media")?.takeIf { it.isJsonObject }?.asJsonObject
+                        ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
+                val videoUrl = JsonWalker.firstString(redditVideo, listOf("fallback_url"))
+                    ?: JsonWalker.firstString(redditVideo, listOf("hls_url"))
+                if (videoUrl != null) {
+                    items.add(
+                        MediaItem(
+                            id = "${SocialPlatform.REDDIT.id}_${videoUrl.hashCode()}",
+                            platform = SocialPlatform.REDDIT,
+                            type = MediaType.VIDEO,
+                            url = ParserHelpers.applyQuality(videoUrl, quality),
+                            thumbnailUrl = JsonWalker.firstString(post, listOf("thumbnail"))?.takeIf { it.startsWith("http") },
+                            caption = title,
+                            username = author,
+                            permalink = postUrl,
+                            width = JsonWalker.firstInt(redditVideo, listOf("width")),
+                            height = JsonWalker.firstInt(redditVideo, listOf("height"))
+                        )
+                    )
+                }
+            }
+            val previewObj = post.get("preview")?.takeIf { it.isJsonObject }?.asJsonObject
+            val images = JsonWalker.arrayOf(previewObj, "images")
+            images?.forEachIndexed { idx, img ->
+                if (img.isJsonObject) {
+                    val source = img.asJsonObject.get("source")?.takeIf { it.isJsonObject }?.asJsonObject
+                    val url = JsonWalker.firstString(source, listOf("url"))?.let { unescapeHtml(it) }
+                    if (url != null && !url.contains("external-preview")) {
+                        items.add(
+                            MediaItem(
+                                id = "${SocialPlatform.REDDIT.id}_img_${url.hashCode()}_$idx",
+                                platform = SocialPlatform.REDDIT,
+                                type = MediaType.PHOTO,
+                                url = url,
+                                thumbnailUrl = JsonWalker.firstString(post, listOf("thumbnail"))?.takeIf { it.startsWith("http") },
+                                caption = title,
+                                username = author,
+                                permalink = postUrl
+                            )
+                        )
+                    }
+                }
+            }
+            val url = JsonWalker.firstString(post, listOf("url_overridden_by_dest", "url"))
+            if (url != null && items.none { it.permalink == postUrl }) {
+                val type = ParserHelpers.guessType(url)
+                if (type != null && type != MediaType.VIDEO) {
+                    items.add(
+                        MediaItem(
+                            id = "${SocialPlatform.REDDIT.id}_link_${url.hashCode()}",
+                            platform = SocialPlatform.REDDIT,
+                            type = type,
+                            url = url,
+                            thumbnailUrl = url,
+                            caption = title,
+                            username = author,
+                            permalink = postUrl
+                        )
+                    )
+                }
+            }
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+}
+
+/** og:video / og:image / twitter:player:stream gibi meta etiketleri okuyan genel ayrıştırıcı. */
+internal object GenericMetaParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String, platform: SocialPlatform): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val doc = runCatching { Jsoup.parse(html) }.getOrNull() ?: return emptyList()
+        val metas = doc.select("meta[property], meta[name]")
+        fun content(vararg names: String): String? {
+            names.forEach { n ->
+                metas.firstOrNull { it.attr("property").equals(n, true) || it.attr("name").equals(n, true) }
+                    ?.attr("content")?.takeIf { it.isNotBlank() }?.let { return unescapeHtml(it) }
+            }
+            return null
+        }
+        val title = content("og:title", "twitter:title")
+        val desc = content("og:description", "twitter:description")
+        val video = content("og:video", "og:video:url", "og:video:secure_url", "twitter:player:stream")
+        val image = content("og:image", "og:image:url", "twitter:image")
+        val imageWidth = content("og:image:width")?.toIntOrNull()
+        val imageHeight = content("og:image:height")?.toIntOrNull()
+
+        var count = 0
+        if (video != null && video.startsWith("http")) {
+            items.add(
+                MediaItem(
+                    id = "${platform.id}_meta_video_$count",
+                    platform = platform,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(video, quality),
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = link.username,
+                    permalink = link.url
+                )
+            )
+            count++
+        }
+        if (image != null && image.startsWith("http")) {
+            val type = if (image.contains(".gif")) MediaType.GIF else MediaType.PHOTO
+            items.add(
+                MediaItem(
+                    id = "${platform.id}_meta_image_$count",
+                    platform = platform,
+                    type = type,
+                    url = ParserHelpers.applyQuality(image, quality),
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = link.username,
+                    permalink = link.url,
+                    width = imageWidth,
+                    height = imageHeight
+                )
+            )
+            count++
+        }
+        if (items.isEmpty()) {
+            val imgs = doc.select("img[src]").map { it.attr("src") }
+                .filter { it.startsWith("http") && !it.contains("logo", true) && !it.contains("icon", true) }
+                .distinct().take(6)
+            imgs.forEachIndexed { idx, img ->
+                items.add(
+                    MediaItem(
+                        id = "${platform.id}_dom_img_$idx",
+                        platform = platform,
+                        type = MediaType.PHOTO,
+                        url = img,
+                        thumbnailUrl = img,
+                        caption = title,
+                        permalink = link.url
+                    )
+                )
+            }
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+}
+
+/** HTML varlıklarını basitçe çözer. */
+internal fun unescapeHtml(s: String): String = s
+    .replace("&amp;", "&")
+    .replace("&quot;", "\"")
+    .replace("&#039;", "'")
+    .replace("&#39;", "'")
+    .replace("&lt;", "<")
+    .replace("&gt;", ">")
+    .replace("&nbsp;", " ")
+
+
+
+
+/** [ScraperRepository] eşlikçi metotlarına kısayollar (ayrıştırıcılar kısa ad kullanır). */
+internal fun applyQuality(url: String, quality: String): String = ParserHelpers.applyQuality(url, quality)
+internal fun guessType(url: String): MediaType? = ParserHelpers.guessType(url)
+internal fun dedupeItems(items: List<MediaItem>): List<MediaItem> = ParserHelpers.dedupeItems(items)

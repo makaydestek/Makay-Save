@@ -1,0 +1,322 @@
+﻿package com.makay.save.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.makay.save.data.model.LinkKind
+import com.makay.save.data.model.SocialPlatform
+import com.makay.save.util.FormatUtils
+import com.makay.save.util.LinkUtils
+
+/** Ana sayfa: baÄŸlantÄ± giriÅŸi, platform kartlarÄ±, son geÃ§miÅŸ. */
+@Composable
+fun HomeScreen(
+    vm: SaveViewModel,
+    onAnalyze: (String) -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onQuickPlatform: (SocialPlatform) -> Unit
+) {
+    val context = LocalContext.current
+    val state by vm.resolve.collectAsStateWithLifecycle()
+    val history by vm.history.collectAsStateWithLifecycle()
+    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+
+    val detected = remember(state.inputUrl) {
+        LinkUtils.extractFirstUrl(state.inputUrl)?.let { LinkUtils.parseLink(it) }
+    }
+    var clipSuggested by remember { mutableStateOf<String?>(null) }
+
+    // Pano otomatik algÄ±lama: uygulama Ã¶ne geldiÄŸinde baÄŸlantÄ± Ã¶nerir
+    LaunchedEffect(settings.autoDetectClipboard) {
+        if (!settings.autoDetectClipboard) return@LaunchedEffect
+        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+        val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+        val url = LinkUtils.extractFirstUrl(clip)
+        if (url != null && url != state.inputUrl) {
+            val link = LinkUtils.parseLink(url)
+            if (link.platform != SocialPlatform.GENERIC) clipSuggested = url
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            GradientBanner(
+                title = "MakaySave",
+                subtitle = "Instagram ve diÄŸer sosyal medya uygulamalarÄ±ndan fotoÄŸraf ve video kaydedin"
+            )
+        }
+
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp)) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "BaÄŸlantÄ±yÄ± yapÄ±ÅŸtÄ±r",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (detected != null && detected.platform != SocialPlatform.GENERIC) {
+                            PlatformBadge(
+                                emoji = detected.platform.emoji,
+                                name = detected.platform.displayName,
+                                accent = detected.platform.accentColor
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = state.inputUrl,
+                        onValueChange = { vm.setInputUrl(it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("https://www.instagram.com/p/... veya profil baÄŸlantÄ±sÄ±", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        trailingIcon = {
+                            if (state.inputUrl.isNotEmpty()) {
+                                IconButton(onClick = { vm.clearInput() }) {
+                                    Icon(AppIcons.Search, contentDescription = "Temizle", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        maxLines = 4
+                    )
+                    if (detected != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PlatformBadge(detected.platform.emoji, detected.platform.displayName, detected.platform.accentColor)
+                            Text(
+                                detected.kind.label + (detected.username?.let { " Â· @$it" } ?: ""),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton(
+                            text = "YapÄ±ÅŸtÄ±r",
+                            icon = AppIcons.ContentPaste,
+                            onClick = {
+                                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                                val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                                vm.pasteFromClipboard(clip)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    val suggestion = clipSuggested
+                    if (suggestion != null && suggestion != state.inputUrl) {
+                        Spacer(Modifier.height(6.dp))
+                        val sl = LinkUtils.parseLink(suggestion)
+                        SurfaceSuggestionRow(
+                            text = "Panoda ${sl.platform.displayName} baÄŸlantÄ±sÄ± var: ${sl.kind.label}",
+                            action = "YapÄ±ÅŸtÄ±r",
+                            onClick = {
+                                vm.pasteFromClipboard(suggestion)
+                                clipSuggested = null
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryButton(
+                        text = if (state.analyzing) "Medya aranÄ±yorâ€¦" else "BaÄŸlantÄ±yÄ± Ã‡Ã¶z",
+                        icon = if (!state.analyzing) AppIcons.Search else null,
+                        loading = state.analyzing,
+                        enabled = state.inputUrl.isNotBlank(),
+                        onClick = { onAnalyze(state.inputUrl) }
+                    )
+                    if (state.error != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionHeader("Desteklenen platformlar", "Kendi hesabÄ±nla baÄŸlan, tek dokunuÅŸla kaydet")
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(SocialPlatform.loginPlatforms) { platform ->
+                    PlatformQuickCard(
+                        platform = platform,
+                        connected = sessions[platform.id] == true,
+                        onClick = {
+                            if (sessions[platform.id] == true) onQuickPlatform(platform) else onOpenAccounts()
+                        }
+                    )
+                }
+            }
+        }
+
+        if (history.isNotEmpty()) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionHeader("Son baÄŸlantÄ±lar", "Tekrar Ã§Ã¶zmek iÃ§in dokun", modifier = Modifier.weight(1f))
+                    SecondaryButton(text = "TÃ¼mÃ¼", icon = AppIcons.History, onClick = onOpenHistory)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    history.take(4).forEach { record ->
+                        RecentLinkRow(
+                            emoji = SocialPlatform.fromId(record.platformId).emoji,
+                            platformName = SocialPlatform.fromId(record.platformId).displayName,
+                            title = record.title ?: record.url,
+                            subtitle = "${record.kind.lowercase()} Â· ${record.mediaCount} medya Â· ${FormatUtils.relativeTime(record.timestamp)}",
+                            onClick = {
+                                vm.pasteFromClipboard(record.url)
+                                onAnalyze(record.url)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            RoundedCard(onClick = onOpenAccounts) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ğŸ”", style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Hesap baÄŸla (giriÅŸ gerektiren iÃ§erikler)", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Instagram, TikTok, Facebook, X, YouTube ve daha fazlasÄ± â€” giriÅŸi gizli tarayÄ±cÄ±da yap, cihazda gÃ¼venle sakla.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text("â†’", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(72.dp)) }
+    }
+
+    // Mesaj bildirimi
+    state.infoMessage?.let { message ->
+        LaunchedEffect(message) {
+            AppNotice.show(message)
+            vm.consumeInfoMessage()
+        }
+    }
+}
+
+@Composable
+private fun SurfaceSuggestionRow(text: String, action: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(
+            action,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun PlatformQuickCard(platform: SocialPlatform, connected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+            .border(
+                width = 1.dp,
+                color = if (connected) Color(platform.accentColor).copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(Color(platform.accentColor).copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(platform.emoji, style = MaterialTheme.typography.titleLarge)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            platform.displayName,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            if (connected) "BaÄŸlÄ± âœ“" else "BaÄŸlan",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun RecentLinkRow(emoji: String, platformName: String, title: String, subtitle: String, onClick: () -> Unit) {
+    RoundedCard(onClick = onClick, contentPadding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(emoji, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Text("â†’", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+

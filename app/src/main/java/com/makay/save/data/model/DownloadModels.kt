@@ -1,0 +1,74 @@
+package com.makay.save.data.model
+
+/** İndirme durumu. Benzersiz id'li kalıcı kayıt. */
+data class DownloadRecord(
+    val id: String,
+    val url: String,
+    val platformId: String,
+    val typeId: String,
+    val username: String? = null,
+    val caption: String? = null,
+    val thumbnailUrl: String? = null,
+    val permalink: String? = null,
+    val sourceUrl: String? = null,
+    val fileName: String? = null,
+    val localPath: String? = null,
+    val mime: String? = null,
+    val sizeBytes: Long = 0L,
+    val downloadedBytes: Long = 0L,
+    val progress: Int = 0,
+    val status: String = STATUS_QUEUED,
+    val error: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val completedAt: Long? = null,
+    val retryCount: Int = 0
+) {
+    val platform: SocialPlatform get() = SocialPlatform.fromId(platformId)
+    val type: MediaType get() = MediaType.fromId(typeId)
+
+    companion object {
+        const val STATUS_QUEUED = "queued"
+        const val STATUS_RUNNING = "running"
+        const val STATUS_DONE = "done"
+        const val STATUS_FAILED = "failed"
+        const val STATUS_CANCELLED = "cancelled"
+        const val STATUS_PAUSED = "paused"
+
+        fun newFor(item: MediaItem, sourceUrl: String, id: String = newId()): DownloadRecord =
+            DownloadRecord(
+                id = id,
+                url = item.url,
+                platformId = item.platform.id,
+                typeId = item.type.id,
+                username = item.username,
+                caption = item.caption,
+                thumbnailUrl = item.thumbnailUrl,
+                permalink = item.permalink,
+                sourceUrl = sourceUrl,
+                progress = 0,
+                status = STATUS_QUEUED
+            )
+
+        fun newId(): String = java.util.UUID.randomUUID().toString()
+    }
+}
+
+/** Uygulama ayarları (DataStore ile saklanır). */
+data class SaveSettings(
+    val subFolder: String = "MakaySave",
+    val wifiOnly: Boolean = false,
+    val concurrentDownloads: Int = 3,
+    val quality: String = QUALITY_BEST,
+    val autoDetectClipboard: Boolean = true,
+    val saveOriginalName: Boolean = false,
+    val saveMetadata: Boolean = true,
+    val encryptSessions: Boolean = true,
+    val firstLaunchDone: Boolean = false
+) {
+    companion object {
+        const val QUALITY_BEST = "best"
+        const val QUALITY_MEDIUM = "medium"
+        const val QUALITY_LOW = "low"
+        val qualityOptions = listOf(QUALITY_BEST, QUALITY_MEDIUM, QUALITY_LOW)
+    }
+}

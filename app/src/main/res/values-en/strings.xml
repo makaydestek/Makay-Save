@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MakaySave</string>
+    <string name="app_tagline">Social media downloader</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_links">Links</string>
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="home_title">Download Manually</string>
+    <string name="home_subtitle">Paste a link, pick media, save to your device.</string>
+    <string name="home_link_placeholder">https://www.instagram.com/p/... or profile URL</string>
+    <string name="home_paste">Paste</string>
+    <string name="home_clear">Clear</string>
+    <string name="home_analyze">Analyze Link</string>
+    <string name="home_analyzing">Searching media…</string>
+    <string name="home_detected">Detected platform</string>
+    <string name="home_open_web">Open in browser</string>
+    <string name="home_share">Share</string>
+    <string name="home_copy_link">Copy link</string>
+    <string name="home_download_selected">Download selected (%1$d)</string>
+    <string name="home_download_all">Download all (%1$d)</string>
+    <string name="home_select_all">Select all</string>
+    <string name="home_select_none">Clear selection</string>
+    <string name="home_no_media">No media found. Login may be required; connect your account from the “Links” tab.</string>
+    <string name="home_need_login">This content requires login. Connect your account in the “Links” tab and try again.</string>
+    <string name="home_media_found">%1$d media items found</string>
+    <string name="home_profile_title">Profile / Account</string>
+    <string name="home_profile_hint">Paste a profile link to list the posts, reels and photos in that account.</string>
+    <string name="home_filters">Filters</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_photo">Photo</string>
+    <string name="home_filter_video">Video</string>
+    <string name="home_filter_gif">GIF</string>
+    <string name="home_filter_audio">Audio</string>
+    <string name="home_filter_profile">Profile</string>
+
+    <string name="links_title">Accounts</string>
+    <string name="links_subtitle">Sign in with your own account and fetch content with one tap.</string>
+    <string name="links_connect">Connect</string>
+    <string name="links_disconnect">Disconnect</string>
+    <string name="links_connected">Connected</string>
+    <string name="links_not_connected">Not connected</string>
+    <string name="links_open_in_webview">Connect account</string>
+    <string name="links_login_note">Login happens in an embedded browser. Your password is not stored by the app; session cookies are kept encrypted on device. Use only your own account and respect copyrights.</string>
+    <string name="links_last_sync">Last sync: %1$s</string>
+    <string name="links_sync_profile">Scan profile</string>
+    <string name="links_add_by_url">Add by URL</string>
+    <string name="links_add_by_url_hint">instagram.com/username or tiktok.com/@username</string>
+
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_empty">No downloaded media yet.</string>
+    <string name="downloads_active">Downloading</string>
+    <string name="downloads_done">Completed</string>
+    <string name="downloads_failed">Failed</string>
+    <string name="downloads_cancel">Cancel</string>
+    <string name="downloads_retry">Retry</string>
+    <string name="downloads_open">Open</string>
+    <string name="downloads_clear_done">Clear completed</string>
+    <string name="downloads_open_folder">Open folder</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_download_section">Download</string>
+    <string name="settings_save_folder">Save folder</string>
+    <string name="settings_save_folder_default">Pictures/MakaySave</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_wifi_only_desc">Downloads do not start on mobile data.</string>
+    <string name="settings_concurrent">Concurrent downloads</string>
+    <string name="settings_concurrent_desc">Number of files downloaded at once: %1$d</string>
+    <string name="settings_quality">Quality</string>
+    <string name="settings_quality_best">Best</string>
+    <string name="settings_quality_medium">Medium</string>
+    <string name="settings_quality_low">Low</string>
+    <string name="settings_auto_detect_clipboard">Auto-detect clipboard</string>
+    <string name="settings_auto_detect_clipboard_desc">Suggests pasting the link when you return to the app.</string>
+    <string name="settings_save_original_name">Use original file name</string>
+    <string name="settings_save_original_name_desc">Off: generates a meaningful, unique name.</string>
+    <string name="settings_metadata">Save media info</string>
+    <string name="settings_metadata_desc">Stores caption and link info alongside the file.</string>
+    <string name="settings_privacy_section">Privacy &amp; security</string>
+    <string name="settings_session_encryption">Session encryption</string>
+    <string name="settings_session_encryption_on">On (Android Keystore)</string>
+    <string name="settings_session_encryption_off">Off</string>
+    <string name="settings_clear_sessions">Delete all sessions</string>
+    <string name="settings_clear_sessions_desc">Removes cookies and login data of connected accounts.</string>
+    <string name="settings_clear_history">Clear history</string>
+    <string name="settings_clear_history_desc">Deletes the resolved link history.</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_disclaimer">MakaySave is not affiliated with Instagram, TikTok, Facebook, X, YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat or other social media platforms. Download only content from your own account and content you have the right to save. The developer is not responsible for how you use saved content.</string>
+    <string name="settings_web_explain">Account connection signs in through an embedded browser. Your credentials are stored encrypted only on your device; they are not sent to any third-party server.</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_search">Search</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_open">Open</string>
+    <string name="action_retry">Retry</string>
+
+    <string name="msg_copied">Link copied</string>
+    <string name="msg_no_link">No valid link in clipboard</string>
+    <string name="msg_download_started">Download started: %1$d files</string>
+    <string name="msg_download_done">Download finished: %1$d files</string>
+    <string name="msg_download_failed">Download failed: %1$s</string>
+    <string name="msg_wifi_required">Wi-Fi connection is required for this download</string>
+    <string name="msg_session_cleared">Sessions cleared</string>
+    <string name="msg_history_cleared">History cleared</string>
+    <string name="msg_permission_denied">Storage permission denied; media could not be saved</string>
+    <string name="msg_notification_permission">Notification permission is required for download notifications</string>
+    <string name="msg_login_required">This page requires login</string>
+    <string name="msg_error_generic">Something went wrong: %1$s</string>
+    <string name="msg_link_invalid">Link not recognized. Paste a social media post or profile link.</string>
+    <string name="msg_network_error">Network error. Check your internet connection.</string>
+
+    <string name="platform_instagram">Instagram</string>
+    <string name="platform_tiktok">TikTok</string>
+    <string name="platform_facebook">Facebook</string>
+    <string name="platform_twitter">X (Twitter)</string>
+    <string name="platform_youtube">YouTube</string>
+    <string name="platform_pinterest">Pinterest</string>
+    <string name="platform_threads">Threads</string>
+    <string name="platform_reddit">Reddit</string>
+    <string name="platform_linkedin">LinkedIn</string>
+    <string name="platform_snapchat">Snapchat</string>
+    <string name="platform_twitter_x">X</string>
+    <string name="platform_web">Web</string>
+
+    <string name="content_post">Post</string>
+    <string name="content_reel">Reels</string>
+    <string name="content_story">Story</string>
+    <string name="content_profile">Profile</string>
+    <string name="content_highlight">Highlight</string>
+    <string name="content_photo">Photo</string>
+    <string name="content_video">Video</string>
+    <string name="content_gif">GIF</string>
+    <string name="content_audio">Audio</string>
+
+    <string name="webview_login_title">Account Login</string>
+    <string name="webview_login_hint">Sign in with your own account. After login, tap “I’m ready”.</string>
+    <string name="webview_login_done">I\'m ready, account connected</string>
+    <string name="webview_login_logout">Sign out</string>
+    <string name="webview_profile_loading">Scanning profile…</string>
+
+    <string name="filter_title">Filters</string>
+    <string name="filter_platform">Platform</string>
+    <string name="filter_type">Type</string>
+    <string name="filter_apply">Apply</string>
+    <string name="filter_reset">Reset</string>
+
+    <string name="download_notif_channel">Downloads</string>
+    <string name="download_notif_title">MakaySave downloading</string>
+    <string name="download_notif_progress">Downloading %1$s (%2$d%%)</string>
+    <string name="download_notif_done">%1$d media items downloaded</string>
+    <string name="download_notif_failed">%1$d downloads failed</string>
+
+    <string name="history_title">History</string>
+    <string name="history_empty">History is empty.</string>
+    <string name="history_search_hint">Search link, caption or username…</string>
+
+    <string name="profile_title">Profile</string>
+    <string name="profile_posts">Posts</string>
+    <string name="profile_reels">Reels</string>
+    <string name="profile_photos">Photos</string>
+    <string name="profile_refresh">Refresh</string>
+    <string name="profile_scroll_more">Scroll down to load more</string>
+    <string name="profile_loading_more">Loading more posts…</string>
+    <string name="profile_end">No more posts</string>
+    <string name="profile_login_needed">This profile requires login. Connect your account.</string>
+    <string name="profile_private">This account is private. Access from a connected account may be required.</string>
+</resources>

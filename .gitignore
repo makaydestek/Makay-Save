@@ -1,0 +1,26 @@
+# Built application files
+*.apk
+*.apk.sha256
+*-mapping.txt
+*.ap_
+*.aab
+
+# Gradle / IDE
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+captures/
+.externalNativeBuild/
+*.hprof
+.DS_Store
+*.log
+.kotlin/
+APK/*.log
+
+# Keystores - never commit
+*.jks
+*.keystore

@@ -1,0 +1,293 @@
+﻿package com.makay.save.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.makay.save.worker.DownloadForegroundService
+import kotlinx.coroutines.launch
+
+/** UygulamanÄ±n kÃ¶k Compose iskeleti: alt sekme Ã§ubuÄŸu + gezinme + bildirim ana makinesi. */
+@Composable
+fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsumed: () -> Unit = {}) {
+    val nav = remember { AppNavigator(AppScreen.Home) }
+    val current = nav.current
+    @Suppress("UNUSED_VARIABLE")
+    val depth = nav.depth
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val resolveState by vm.resolve.collectAsStateWithLifecycle()
+    var lastLink by remember { mutableStateOf<String?>(null) }
+
+    // DÄ±ÅŸarÄ±dan gelen paylaÅŸÄ±m / baÄŸlantÄ±
+    LaunchedEffect(initialLink) {
+        if (!initialLink.isNullOrBlank() && initialLink != lastLink) {
+            lastLink = initialLink
+            vm.pasteFromClipboard(initialLink)
+            nav.resetTo(AppScreen.Home)
+            nav.navigate(AppScreen.LinkResult(initialLink))
+            vm.analyze(initialLink)
+            onInitialLinkConsumed()
+        }
+    }
+
+    // Bildirim izni (Android 13+) â€” indirmeler baÅŸladÄ±ÄŸÄ±nda bir kez istenir
+    LaunchedEffect(Unit) {
+        ensureNotificationPermission(context)
+    }
+
+    // Aktif indirme varsa Ã¶n plan servisini baÅŸlat; yoksa durdur
+    val active by vm.active.collectAsStateWithLifecycle()
+    LaunchedEffect(active.isNotEmpty()) {
+        runCatching {
+            if (active.isNotEmpty()) {
+                DownloadForegroundService.start(context)
+            } else {
+                DownloadForegroundService.stop(context)
+            }
+        }
+    }
+
+    // Tab deÄŸiÅŸimi: kÃ¶k sekmelerde geri tuÅŸu Ã§Ä±kÄ±ÅŸ deÄŸil, geÃ§miÅŸ pop
+    fun isTab(screen: AppScreen): Boolean =
+        screen is AppScreen.Home || screen is AppScreen.Accounts || screen is AppScreen.Downloads || screen is AppScreen.Settings
+
+    val onRootTab = isTab(current)
+    BackHandler(enabled = nav.canPop) {
+        nav.pop()
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (onRootTab) {
+                BottomTabs(
+                    current = current,
+                    downloadBadge = active.size,
+                    onSelect = { nav.resetTo(it) }
+                )
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (current) {
+                is AppScreen.Home -> HomeScreen(
+                    vm = vm,
+                    onAnalyze = { url ->
+                        nav.navigate(AppScreen.LinkResult(url))
+                        vm.analyze(url)
+                    },
+                    onOpenAccounts = { nav.navigate(AppScreen.Accounts) },
+                    onOpenHistory = { nav.navigate(AppScreen.History) },
+                    onQuickPlatform = { platform ->
+                        nav.navigate(AppScreen.WebLogin(platform.id))
+                    }
+                )
+
+                is AppScreen.LinkResult -> LinkResultScreen(
+                    vm = vm,
+                    onBack = { nav.pop() },
+                    onOpenWebBrowse = { url ->
+                        val platformId = resolveState.result?.platform?.id
+                            ?: com.makay.save.util.LinkUtils.parseLink(url).platform.id
+                        nav.navigate(AppScreen.WebBrowse(url, platformId))
+                    },
+                    onOpenAccounts = { nav.navigate(AppScreen.Accounts) },
+                    onOpenViewer = { itemId -> nav.navigate(AppScreen.MediaViewer(itemId)) }
+                )
+
+                is AppScreen.MediaViewer -> {
+                    val item = resolveState.result?.items?.firstOrNull { it.id == current.itemId }
+                    if (item != null) {
+                        MediaViewerScreen(
+                            vm = vm,
+                            item = item,
+                            sourceUrl = resolveState.result?.sourceUrl ?: resolveState.inputUrl,
+                            onBack = { nav.pop() }
+                        )
+                    } else {
+                        LaunchedEffect(current) { nav.pop() }
+                    }
+                }
+
+                is AppScreen.Accounts -> AccountsScreen(
+                    vm = vm,
+                    onConnect = { platformId -> nav.navigate(AppScreen.WebLogin(platformId)) },
+                    onOpenWebBrowse = { url ->
+                        nav.navigate(AppScreen.WebBrowse(url, com.makay.save.util.LinkUtils.parseLink(url).platform.id))
+                    },
+                    onGoHome = { nav.resetTo(AppScreen.Home) }
+                )
+
+                is AppScreen.Downloads -> DownloadsScreen(vm = vm)
+
+                is AppScreen.Settings -> SettingsScreen(vm = vm)
+
+                is AppScreen.History -> HistoryScreen(
+                    vm = vm,
+                    onBack = { nav.pop() },
+                    onOpenLink = { url ->
+                        vm.pasteFromClipboard(url)
+                        nav.navigate(AppScreen.LinkResult(url))
+                        vm.analyze(url)
+                    }
+                )
+
+                is AppScreen.WebLogin -> WebLoginScreen(
+                    platformId = current.platformId,
+                    onBack = { nav.pop() },
+                    onLoggedIn = { platformId, username ->
+                        vm.onWebLoginFinished(platformId, username)
+                        nav.pop()
+                        AppNotice.show("${com.makay.save.data.model.SocialPlatform.fromId(platformId).displayName} hesabÄ± baÄŸlandÄ±")
+                    },
+                    onGuestBrowse = { url ->
+                        nav.replace(AppScreen.WebBrowse(url, current.platformId))
+                    }
+                )
+
+                is AppScreen.WebBrowse -> WebBrowseScreen(
+                    url = current.url,
+                    onBack = { nav.pop() },
+                    onMediaFound = { pageUrl, urls, caption, username ->
+                        vm.applyCollectedMedia(pageUrl, urls, caption, username)
+                        nav.pop()
+                    },
+                    onPostsFound = { profileUrl, username, postUrls, hasMore ->
+                        vm.applyProfilePostLinks(profileUrl, current.platformId, username, postUrls, hasMore = hasMore)
+                        nav.pop()
+                    },
+                    onEmpty = { pageUrl ->
+                        vm.markWebviewEmpty(pageUrl)
+                        AppNotice.show("Bu sayfada medya bulunamadÄ±. GiriÅŸ yaptÄ±ysanÄ±z sayfayÄ± yenileyip tekrar deneyin.")
+                    }
+                )
+            }
+
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                AppNotice.Host()
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomTabs(current: AppScreen, downloadBadge: Int, onSelect: (AppScreen) -> Unit) {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets(0, 0, 0, 0)
+    ) {
+        TabItem("Ana Sayfa", AppIcons.Home, current is AppScreen.Home) { onSelect(AppScreen.Home) }
+        TabItem("Hesaplar", AppIcons.Lock, current is AppScreen.Accounts) { onSelect(AppScreen.Accounts) }
+        TabItem(
+            "Ä°ndirilenler",
+            AppIcons.Download,
+            current is AppScreen.Downloads,
+            badge = downloadBadge
+        ) { onSelect(AppScreen.Downloads) }
+        TabItem("Ayarlar", AppIcons.Settings, current is AppScreen.Settings) { onSelect(AppScreen.Settings) }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TabItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    badge: Int = 0,
+    onClick: () -> Unit
+) {
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = {
+            Box {
+                Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
+                if (badge > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(start = 10.dp)
+                            .size(16.dp)
+                            .padding(1.dp)
+                            .then(
+                                Modifier
+                                    .padding(0.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = MaterialTheme.colorScheme.error
+                        ) {
+                            Text(
+                                badge.coerceAtMost(99).toString(),
+                                color = MaterialTheme.colorScheme.onError,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        label = { Text(label, maxLines = 1, fontSize = 11.sp) },
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    )
+}
+
+/** Android 13+ iÃ§in bildirim izni ister (reddedilirse sorun yok, bildirim sessiz kalÄ±r). */
+private fun ensureNotificationPermission(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    if (granted) return
+    runCatching {
+        val activity = context as? com.makay.save.MainActivity ?: return
+        activity.requestNotificationPermissionIfNeeded()
+    }
+}
+

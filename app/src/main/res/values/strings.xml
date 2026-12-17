@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MakaySave</string>
+    <string name="app_tagline">Sosyal medya kaydedici</string>
+
+    <string name="tab_home">Ana Sayfa</string>
+    <string name="tab_links">Bağlantılar</string>
+    <string name="tab_downloads">İndirilenler</string>
+    <string name="tab_settings">Ayarlar</string>
+
+    <string name="home_title">Manuel İndirme</string>
+    <string name="home_subtitle">Bağlantıyı yapıştır, medyayı seç ve cihazına kaydet.</string>
+    <string name="home_link_placeholder">https://www.instagram.com/p/... veya profil bağlantısı</string>
+    <string name="home_paste">Yapıştır</string>
+    <string name="home_clear">Temizle</string>
+    <string name="home_analyze">Bağlantıyı Çöz</string>
+    <string name="home_analyzing">Medya aranıyor…</string>
+    <string name="home_detected">Algılanan platform</string>
+    <string name="home_open_web">Tarayıcıda Aç</string>
+    <string name="home_share">Paylaş</string>
+    <string name="home_copy_link">Bağlantıyı Kopyala</string>
+    <string name="home_download_selected">Seçilenleri İndir (%1$d)</string>
+    <string name="home_download_all">Tümünü İndir (%1$d)</string>
+    <string name="home_select_all">Tümünü Seç</string>
+    <string name="home_select_none">Seçimi Temizle</string>
+    <string name="home_no_media">Medya bulunamadı. Giriş gerekiyor olabilir; “Bağlantılar” sekmesinden hesap bağlayabilirsiniz.</string>
+    <string name="home_need_login">Bu içerik giriş gerektiriyor. “Bağlantılar” sekmesinde hesabınızı bağlayıp tekrar deneyin.</string>
+    <string name="home_media_found">%1$d medya bulundu</string>
+    <string name="home_profile_title">Profil / Hesap</string>
+    <string name="home_profile_hint">Profil bağlantısı yapıştırıp hesaptaki gönderileri, Reels ve fotoğrafları listeleyebilirsiniz.</string>
+    <string name="home_filters">Filtreler</string>
+    <string name="home_filter_all">Tümü</string>
+    <string name="home_filter_photo">Fotoğraf</string>
+    <string name="home_filter_video">Video</string>
+    <string name="home_filter_gif">GIF</string>
+    <string name="home_filter_audio">Ses</string>
+    <string name="home_filter_profile">Profil</string>
+
+    <string name="links_title">Hesaplar</string>
+    <string name="links_subtitle">Kendi hesabınızla giriş yapın; kaydetmek istediğiniz içerikleri tek dokunuşla çekin.</string>
+    <string name="links_connect">Bağlan</string>
+    <string name="links_disconnect">Bağlantıyı Kaldır</string>
+    <string name="links_connected">Bağlı</string>
+    <string name="links_not_connected">Bağlı değil</string>
+    <string name="links_open_in_webview">Hesabı Bağla</string>
+    <string name="links_login_note">Giriş, gömülü tarayıcıda yapılır. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli olarak tutulur. Yalnızca kendi hesabınızla ve telif haklarına saygı göstererek kullanın.</string>
+    <string name="links_last_sync">Son senkron: %1$s</string>
+    <string name="links_sync_profile">Profili Tara</string>
+    <string name="links_add_by_url">Bağlantı ile ekle</string>
+    <string name="links_add_by_url_hint">instagram.com/kullaniciadi veya tiktok.com/@kullaniciadi</string>
+
+    <string name="downloads_title">İndirilenler</string>
+    <string name="downloads_empty">Henüz indirilen medya yok.</string>
+    <string name="downloads_active">İndiriliyor</string>
+    <string name="downloads_done">Tamamlandı</string>
+    <string name="downloads_failed">Başarısız</string>
+    <string name="downloads_cancel">İptal</string>
+    <string name="downloads_retry">Tekrar Dene</string>
+    <string name="downloads_open">Aç</string>
+    <string name="downloads_clear_done">Tamamlananları Temizle</string>
+    <string name="downloads_open_folder">Klasörü Aç</string>
+
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_download_section">İndirme</string>
+    <string name="settings_save_folder">Kayıt klasörü</string>
+    <string name="settings_save_folder_default">Pictures/MakaySave</string>
+    <string name="settings_wifi_only">Yalnızca Wi-Fi</string>
+    <string name="settings_wifi_only_desc">Mobil veride indirme başlatılmaz.</string>
+    <string name="settings_concurrent">Eşzamanlı indirme</string>
+    <string name="settings_concurrent_desc">Aynı anda indirilecek dosya sayısı: %1$d</string>
+    <string name="settings_quality">Kalite</string>
+    <string name="settings_quality_best">En yüksek</string>
+    <string name="settings_quality_medium">Orta</string>
+    <string name="settings_quality_low">Düşük</string>
+    <string name="settings_auto_detect_clipboard">Panoyu otomatik algıla</string>
+    <string name="settings_auto_detect_clipboard_desc">Uygulamaya döndüğünüzde bağlantıyı yapıştırmayı önerir.</string>
+    <string name="settings_save_original_name">Orijinal dosya adını kullan</string>
+    <string name="settings_save_original_name_desc">Divert false: anlamlı ve benzersiz ad üretir.</string>
+    <string name="settings_metadata">Medya bilgilerini kaydet</string>
+    <string name="settings_metadata_desc">Açıklama ve bağlantı bilgisini kayıtla birlikte saklar.</string>
+    <string name="settings_privacy_section">Gizlilik ve güvenlik</string>
+    <string name="settings_session_encryption">Oturum şifreleme</string>
+    <string name="settings_session_encryption_on">Açık (Android Keystore)</string>
+    <string name="settings_session_encryption_off">Kapalı</string>
+    <string name="settings_clear_sessions">Tüm oturumları sil</string>
+    <string name="settings_clear_sessions_desc">Bağlı hesapların çerezleri ve giriş bilgileri silinir.</string>
+    <string name="settings_clear_history">Geçmişi temizle</string>
+    <string name="settings_clear_history_desc">Çözülen bağlantı geçmişini siler.</string>
+    <string name="settings_about_section">Hakkında</string>
+    <string name="settings_version">Sürüm %1$s</string>
+    <string name="settings_disclaimer">MakaySave, Instagram, TikTok, Facebook, X, YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat ve diğer sosyal medya platformlarına bağlı değildir. Yalnızca kendi hesabınızdaki ve telif hakkına saygı gösterdiğiniz içerikleri indirin. İçerikleri kaydederken geliştiricinin sorumluluğu yoktur.</string>
+    <string name="settings_web_explain">Hesap bağlama, uygulamanın içindeki gizli tarayıcıda giriş yapar. Giriş bilgileriniz yalnızca cihazınızda şifreli olarak saklanır; üçüncü taraf sunucuya gönderilmez.</string>
+
+    <string name="action_back">Geri</string>
+    <string name="action_close">Kapat</string>
+    <string name="action_ok">Tamam</string>
+    <string name="action_cancel">İptal</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_refresh">Yenile</string>
+    <string name="action_search">Ara</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_copy">Kopyala</string>
+    <string name="action_open">Aç</string>
+    <string name="action_retry">Tekrar dene</string>
+
+    <string name="msg_copied">Bağlantı kopyalandı</string>
+    <string name="msg_no_link">Panoda geçerli bir bağlantı yok</string>
+    <string name="msg_download_started">İndirme başladı: %1$d dosya</string>
+    <string name="msg_download_done">İndirme tamamlandı: %1$d dosya</string>
+    <string name="msg_download_failed">İndirme başarısız: %1$s</string>
+    <string name="msg_wifi_required">Bu indirme için Wi-Fi bağlantısı gerekli</string>
+    <string name="msg_session_cleared">Oturumlar silindi</string>
+    <string name="msg_history_cleared">Geçmiş temizlendi</string>
+    <string name="msg_permission_denied">Depolama izni verilmedi; medya indirilemedi</string>
+    <string name="msg_notification_permission">İndirme bildirimleri için bildirim izni gerekli</string>
+    <string name="msg_login_required">Bu sayfa için giriş gerekiyor</string>
+    <string name="msg_error_generic">Bir hata oluştu: %1$s</string>
+    <string name="msg_link_invalid">Bağlantı tanınamadı. Sosyal medya gönderi veya profil bağlantısı yapıştırın.</string>
+    <string name="msg_network_error">Ağ hatası. İnternet bağlantınızı kontrol edin.</string>
+
+    <string name="platform_instagram">Instagram</string>
+    <string name="platform_tiktok">TikTok</string>
+    <string name="platform_facebook">Facebook</string>
+    <string name="platform_twitter">X (Twitter)</string>
+    <string name="platform_youtube">YouTube</string>
+    <string name="platform_pinterest">Pinterest</string>
+    <string name="platform_threads">Threads</string>
+    <string name="platform_reddit">Reddit</string>
+    <string name="platform_linkedin">LinkedIn</string>
+    <string name="platform_snapchat">Snapchat</string>
+    <string name="platform_twitter_x">X</string>
+    <string name="platform_web">Web</string>
+
+    <string name="content_post">Gönderi</string>
+    <string name="content_reel">Reels</string>
+    <string name="content_story">Hikâye</string>
+    <string name="content_profile">Profil</string>
+    <string name="content_highlight">Öne Çıkan</string>
+    <string name="content_photo">Fotoğraf</string>
+    <string name="content_video">Video</string>
+    <string name="content_gif">GIF</string>
+    <string name="content_audio">Ses</string>
+
+    <string name="webview_login_title">Hesap Girişi</string>
+    <string name="webview_login_hint">Kendi hesabınızla giriş yapın. Giriş sonrası “Hazırım”a dokunun.</string>
+    <string name="webview_login_done">Hazırım, hesabım bağlandı</string>
+    <string name="webview_login_logout">Çıkış Yap</string>
+    <string name="webview_profile_loading">Profil taranıyor…</string>
+
+    <string name="filter_title">Filtreler</string>
+    <string name="filter_platform">Platform</string>
+    <string name="filter_type">Tür</string>
+    <string name="filter_apply">Uygula</string>
+    <string name="filter_reset">Sıfırla</string>
+
+    <string name="download_notif_channel">İndirmeler</string>
+    <string name="download_notif_title">MakaySave indiriliyor</string>
+    <string name="download_notif_progress">%1$s indiriliyor (%2$d%%)</string>
+    <string name="download_notif_done">%1$d medya indirildi</string>
+    <string name="download_notif_failed">%1$d indirme başarısız</string>
+
+    <string name="history_title">Geçmiş</string>
+    <string name="history_empty">Geçmiş boş.</string>
+    <string name="history_search_hint">Bağlantı, açıklama veya kullanıcı adı ara…</string>
+
+    <string name="profile_title">Profil</string>
+    <string name="profile_posts">Gönderiler</string>
+    <string name="profile_reels">Reels</string>
+    <string name="profile_photos">Fotoğraflar</string>
+    <string name="profile_refresh">Yenile</string>
+    <string name="profile_scroll_more">Daha fazlasını yüklemek için aşağı kaydırın</string>
+    <string name="profile_loading_more">Daha fazla gönderi yükleniyor…</string>
+    <string name="profile_end">Daha fazla gönderi yok</string>
+    <string name="profile_login_needed">Bu profil için giriş gerekiyor. Hesabınızı bağlayın.</string>
+    <string name="profile_private">Bu hesap gizli. Bağlı hesabınızdan erişim gerekebilir.</string>
+</resources>

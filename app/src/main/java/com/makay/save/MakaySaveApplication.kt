@@ -1,0 +1,97 @@
+package com.makay.save
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import com.makay.save.data.AppSettingsStore
+import com.makay.save.data.DownloadsRepository
+import com.makay.save.data.HistoryRepository
+import com.makay.save.data.model.SocialPlatform
+import com.makay.save.net.Http
+import com.makay.save.net.MemoryCookieJar
+import com.makay.save.net.SessionStore
+import com.makay.save.util.SoftErrorLogger
+import com.makay.save.worker.DownloadManagerEngine
+
+/**
+ * Uygulama yaşam döngüsü boyunca tekil nesneleri yönetir.
+ * Başlangıçta: ayarlar, oturum çerezleri, indirme kuyruğu, bildirim kanalı.
+ */
+class MakaySaveApplication : Application() {
+
+    companion object {
+        const val NOTIF_CHANNEL_DOWNLOADS = "makay_save_downloads"
+        lateinit var instance: MakaySaveApplication
+            private set
+
+        /** Platform kimliğine göre oturum çerezi alan adları (alt alan adları dahil eşleşir). */
+        private val SESSION_HOSTS: Map<String, List<String>> = mapOf(
+            "instagram" to listOf("instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net"),
+            "tiktok" to listOf("tiktok.com", "tiktokv.com", "tiktokcdn.com", "byteoversea.com", "ibytedtos.com", "muscdn.com"),
+            "facebook" to listOf("facebook.com", "fbcdn.net", "fbcdn.com", "fb.watch"),
+            "twitter" to listOf("x.com", "twitter.com", "twimg.com", "t.co"),
+            "youtube" to listOf("youtube.com", "youtu.be", "googlevideo.com", "ytimg.com", "google.com"),
+            "pinterest" to listOf("pinterest.com", "pinimg.com", "pin.it"),
+            "threads" to listOf("threads.net", "threads.com", "instagram.com", "cdninstagram.com"),
+            "reddit" to listOf("reddit.com", "redd.it", "reddituploads.com", "redditmedia.com", "i.redd.it", "v.redd.it"),
+            "linkedin" to listOf("linkedin.com", "licdn.com"),
+            "snapchat" to listOf("snapchat.com", "sc-cdn.net", "snap.com")
+        )
+    }
+
+    lateinit var settings: AppSettingsStore
+        private set
+    lateinit var downloadsRepo: DownloadsRepository
+        private set
+    lateinit var historyRepo: HistoryRepository
+        private set
+    lateinit var sessionStore: SessionStore
+        private set
+    lateinit var engine: DownloadManagerEngine
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        settings = AppSettingsStore.get(this)
+        downloadsRepo = DownloadsRepository(this)
+        historyRepo = HistoryRepository(this)
+
+        // Oturum çerezlerini yükle ve OkHttp istemcisini kur
+        sessionStore = SessionStore.get(this)
+        sessionStore.init()
+        registerSessionHosts(sessionStore)
+        Http.authedClient = Http.client.newBuilder()
+            .cookieJar(sessionStore.cookieJar())
+            .build()
+
+        engine = DownloadManagerEngine.get(this)
+        engine.resume()
+
+        // Kesilen indirmeleri kuyruğa geri al
+        runCatching { downloadsRepo.requeueInterrupted() }
+
+        createNotificationChannel()
+    }
+
+    private fun registerSessionHosts(sessions: SessionStore) {
+        val jar: MemoryCookieJar = sessions.cookieJar()
+        SESSION_HOSTS.forEach { (platformId, list) -> sessions.registerPlatformHosts(platformId, list) }
+        SoftErrorLogger.debug("App", "Oturum host eşlemeleri yüklendi: ${SESSION_HOSTS.size}")
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            NOTIF_CHANNEL_DOWNLOADS,
+            "İndirilenler",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "MakaySave indirme bildirimleri"
+            setShowBadge(true)
+        }
+        manager.createNotificationChannel(channel)
+    }
+}
