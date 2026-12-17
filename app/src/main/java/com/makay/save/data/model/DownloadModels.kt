@@ -63,7 +63,9 @@ data class SaveSettings(
     val saveOriginalName: Boolean = false,
     val saveMetadata: Boolean = true,
     val encryptSessions: Boolean = true,
-    val firstLaunchDone: Boolean = false
+    val firstLaunchDone: Boolean = false,
+    /** Paylaşılan linkle uygulama açıldığında analizden hemen sonra tüm medyayı indir. */
+    val autoDownloadOnShare: Boolean = false
 ) {
     companion object {
         const val QUALITY_BEST = "best"

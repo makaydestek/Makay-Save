@@ -85,12 +85,17 @@ data class MediaExtractionResult(
     val caption: String? = null,
     val requiresLogin: Boolean = false,
     val errorMessage: String? = null,
+    /** [com.makay.save.parser.ExtractionProblem] adı (BOT_CHECK, LOGIN_REQUIRED, ...). */
+    val problemCode: String? = null,
     /** Profil listelemesinde "next page" bilgisi (varsa). */
     val nextCursor: String? = null,
     val hasMore: Boolean = false,
     val fetchedAt: Long = System.currentTimeMillis()
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
+
+    /** Kullanıcıya gösterilecek eylem önerisi (bağlam menüsüne göre). */
+    val problemHint: String? get() = problemCode?.let { code -> com.makay.save.parser.ExtractionProblem.entries.firstOrNull { it.name == code }?.hint }
 }
 
 /** Bir bağlantının geçmişte niçin çözüldüğünün kaydı. */

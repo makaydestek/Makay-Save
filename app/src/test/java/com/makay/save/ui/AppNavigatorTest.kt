@@ -41,6 +41,15 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun galleryIsReachableAsTab() {
+        val nav = AppNavigator(AppScreen.Home)
+        nav.navigate(AppScreen.Gallery)
+        assertEquals(AppScreen.Gallery, nav.current)
+        nav.resetTo(AppScreen.Home)
+        assertEquals(1, nav.depth)
+    }
+
+    @Test
     fun webLoginReplacedByBrowse() {
         val nav = AppNavigator(AppScreen.Home)
         nav.navigate(AppScreen.WebLogin("instagram"))

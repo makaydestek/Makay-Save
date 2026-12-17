@@ -233,6 +233,16 @@ fun WebBrowseScreen(
     var pageTitle by remember { mutableStateOf("") }
     var lastPageUrl by remember { mutableStateOf(url) }
     var jsRuns by remember { mutableStateOf(0) }
+    // Bağlı platform çerezlerini WebView'a geri yükle (soğuk başlatmada giriş kaybolmasın)
+    androidx.compose.runtime.LaunchedEffect(url) {
+        runCatching {
+            val app = com.makay.save.MakaySaveApplication.instance
+            val platform = com.makay.save.util.LinkUtils.parseLink(url).platform
+            if (!platform.isGeneric) {
+                com.makay.save.net.WebCookieBridge.syncStoreToWebView(app.sessionStore, platform)
+            }
+        }
+    }
 
     val jsExtractor = remember { MediaExtractorJs.SCRIPT }
 

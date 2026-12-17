@@ -1,4 +1,4 @@
-﻿package com.makay.save.worker
+package com.makay.save.worker
 
 import android.app.Application
 import android.content.Context
@@ -230,8 +230,23 @@ class DownloadManagerEngine private constructor(private val app: Application) {
         if (!response.isSuccessful) {
             val code = response.code
             response.close()
+            // 401/403/407/410: platform oturumu istiyor olabilir — oturumlu istemciyle bir kez daha dene
+            if (DownloadRetryPolicy.isAuthRecoverable(code)) {
+                val retry = runCatching { Http.authedClient.newCall(request).execute() }.getOrNull()
+                if (retry != null && retry.isSuccessful) {
+                    return wrapStream(retry, onProgress)
+                }
+                retry?.close()
+            }
             throw IllegalStateException("HTTP $code: medya sunucusu isteği reddetti")
         }
+        return wrapStream(response, onProgress)
+    }
+
+    private fun wrapStream(
+        response: okhttp3.Response,
+        onProgress: (Long, Long) -> Unit
+    ): InputStream {
         val body = response.body ?: throw IllegalStateException("Boş yanıt gövdesi")
         val total = body.contentLength()
         val source = body.byteStream()
@@ -271,6 +286,7 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             }
         }
     }
+
 
     private fun onProgress(record: DownloadRecord, read: Long, total: Long) {
         if (total <= 0) return

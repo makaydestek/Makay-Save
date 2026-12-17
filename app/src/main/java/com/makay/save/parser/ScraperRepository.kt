@@ -102,6 +102,10 @@ class ScraperRepository {
     // HTTP yardımcıları
     // ---------------------------------------------------------------------
 
+    /** Son HTTP yanıt kodu (teşhis sınıflandırması için). */
+    @Volatile
+    private var lastHttpCode: Int? = null
+
     private fun fetchHtml(url: String, mobile: Boolean = false, platformId: String? = null): String? {
         val client = if (platformId != null && platformId.isNotEmpty()) Http.authedClient else Http.client
         val request = Request.Builder()
@@ -118,13 +122,35 @@ class ScraperRepository {
             .build()
         return try {
             client.newCall(request).execute().use { resp ->
+                lastHttpCode = resp.code
                 if (!resp.isSuccessful) SoftErrorLogger.warn("Scraper", "HTTP ${resp.code} $url")
                 resp.body?.string()
             }
         } catch (e: Exception) {
+            lastHttpCode = null
             SoftErrorLogger.warn("Scraper", "fetchHtml hata $url", e)
             null
         }
+    }
+
+    private fun failure(
+        link: ParsedLink,
+        platform: SocialPlatform = link.platform,
+        platformId: String = platform.id,
+        html: String? = null,
+        sourceUrl: String = link.url
+    ): MediaExtractionResult {
+        val problem = ExtractionDiagnostics.classify(html, lastHttpCode, platformId)
+        return MediaExtractionResult(
+            sourceUrl = sourceUrl,
+            platform = platform,
+            kind = link.kind,
+            items = emptyList(),
+            username = link.username,
+            requiresLogin = problem == ExtractionProblem.LOGIN_REQUIRED || problem == ExtractionProblem.PRIVATE_ACCOUNT,
+            errorMessage = problem.userMessage,
+            problemCode = problem.name
+        )
     }
 
     private fun fetchText(url: String, platformId: String? = null): String? {
@@ -156,22 +182,16 @@ class ScraperRepository {
 
     private fun resolveInstagram(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, mobile = false, platformId = "instagram")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.INSTAGRAM, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
-        val requiresLogin = html.contains("accounts/login") && html.contains("loginForm") ||
-            html.contains("\"LoginAndSignupPage\"") ||
-            (html.length < 40_000 && html.contains("login", ignoreCase = true) && !html.contains("sharedData"))
-
+            ?: return failure(link, platformId = "instagram")
         val items = InstagramParser.parse(html, link, quality)
-        val needAuth = requiresLogin && items.isEmpty()
+        if (items.isEmpty()) return failure(link, platformId = "instagram", html = html)
         return MediaExtractionResult(
             sourceUrl = link.url,
             platform = SocialPlatform.INSTAGRAM,
             kind = link.kind,
             items = items,
-            username = link.username,
-            caption = items.firstOrNull()?.caption,
-            requiresLogin = needAuth,
-            errorMessage = if (needAuth) "Giriş gerekli" else null
+            username = link.username ?: items.firstOrNull()?.username,
+            caption = items.firstOrNull()?.caption
         )
     }
 
@@ -183,18 +203,16 @@ class ScraperRepository {
         val finalUrl = if (link.kind == LinkKind.SHORT) resolveFinalUrl(link.url, "tiktok") else link.url
         val parsed = LinkUtils.parseLink(finalUrl).takeIf { it.platform == SocialPlatform.TIKTOK } ?: link
         val html = fetchHtml(finalUrl, mobile = true, platformId = "tiktok")
-            ?: return MediaExtractionResult(finalUrl, SocialPlatform.TIKTOK, parsed.kind, emptyList(), parsed.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(parsed, platform = SocialPlatform.TIKTOK, platformId = "tiktok", sourceUrl = finalUrl)
         val items = TikTokParser.parse(html, parsed, quality)
-        val needAuth = items.isEmpty() && (html.contains("captcha", true) || html.contains("login", true))
+        if (items.isEmpty()) return failure(parsed, platform = SocialPlatform.TIKTOK, platformId = "tiktok", html = html, sourceUrl = finalUrl)
         return MediaExtractionResult(
             sourceUrl = finalUrl,
             platform = SocialPlatform.TIKTOK,
             kind = parsed.kind,
             items = items,
             username = parsed.username ?: items.firstOrNull()?.username,
-            caption = items.firstOrNull()?.caption,
-            requiresLogin = needAuth,
-            errorMessage = if (needAuth) "Giriş gerekli" else null
+            caption = items.firstOrNull()?.caption
         )
     }
 
@@ -209,18 +227,16 @@ class ScraperRepository {
         val mobileUrl = finalUrl.replace("://www.facebook.com", "://m.facebook.com")
             .replace("://facebook.com", "://m.facebook.com")
         val html = fetchHtml(mobileUrl, mobile = true, platformId = "facebook")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.FACEBOOK, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.FACEBOOK, platformId = "facebook")
         val items = FacebookParser.parse(html, link.copy(url = mobileUrl), quality)
-        val needAuth = items.isEmpty() && (html.contains("loginform", true) || html.contains("checkpoint", true))
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.FACEBOOK, platformId = "facebook", html = html)
         return MediaExtractionResult(
             sourceUrl = link.url,
             platform = SocialPlatform.FACEBOOK,
             kind = link.kind,
             items = items,
             username = link.username,
-            caption = items.firstOrNull()?.caption,
-            requiresLogin = needAuth,
-            errorMessage = if (needAuth) "Giriş gerekli" else null
+            caption = items.firstOrNull()?.caption
         )
     }
 
@@ -230,18 +246,16 @@ class ScraperRepository {
 
     private fun resolveTwitter(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "twitter")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.TWITTER, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.TWITTER, platformId = "twitter")
         val items = TwitterParser.parse(html, link, quality)
-        val needAuth = items.isEmpty() && (html.contains("login", true) || html.contains("signin", true))
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.TWITTER, platformId = "twitter", html = html)
         return MediaExtractionResult(
             sourceUrl = link.url,
             platform = SocialPlatform.TWITTER,
             kind = link.kind,
             items = items,
             username = link.username,
-            caption = items.firstOrNull()?.caption,
-            requiresLogin = needAuth,
-            errorMessage = if (needAuth) "Giriş gerekli" else null
+            caption = items.firstOrNull()?.caption
         )
     }
 
@@ -255,19 +269,22 @@ class ScraperRepository {
             uri?.query?.split('&')?.firstOrNull { it.startsWith("v=") }?.substringAfter("v=")
         }
         if (videoId.isNullOrBlank()) {
-            return MediaExtractionResult(link.url, SocialPlatform.YOUTUBE, link.kind, emptyList(), link.username, errorMessage = "Video kimliği bulunamadı")
+            return MediaExtractionResult(
+                link.url, SocialPlatform.YOUTUBE, link.kind, emptyList(), link.username,
+                errorMessage = "Video kimliği bulunamadı", problemCode = ExtractionProblem.NOT_FOUND.name
+            )
         }
         val html = fetchHtml("https://www.youtube.com/watch?v=$videoId", mobile = true, platformId = "youtube")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.YOUTUBE, link.kind, emptyList(), errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.YOUTUBE, platformId = "youtube")
         val items = YouTubeParser.parse(html, link, videoId, quality)
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.YOUTUBE, platformId = "youtube", html = html)
         return MediaExtractionResult(
             sourceUrl = link.url,
             platform = SocialPlatform.YOUTUBE,
             kind = link.kind,
             items = items,
             username = link.username,
-            caption = items.firstOrNull()?.caption,
-            errorMessage = if (items.isEmpty()) "Video akışı bulunamadı" else null
+            caption = items.firstOrNull()?.caption
         )
     }
 
@@ -279,16 +296,16 @@ class ScraperRepository {
         val finalUrl = if (link.kind == LinkKind.PIN && link.url.contains("pin.it")) resolveFinalUrl(link.url, "pinterest") else link.url
         val parsed = LinkUtils.parseLink(finalUrl).takeIf { it.platform == SocialPlatform.PINTEREST } ?: link
         val html = fetchHtml(finalUrl, mobile = false, platformId = "pinterest")
-            ?: return MediaExtractionResult(finalUrl, SocialPlatform.PINTEREST, parsed.kind, emptyList(), parsed.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(parsed, platform = SocialPlatform.PINTEREST, platformId = "pinterest", sourceUrl = finalUrl)
         val items = PinterestParser.parse(html, parsed, quality)
+        if (items.isEmpty()) return failure(parsed, platform = SocialPlatform.PINTEREST, platformId = "pinterest", html = html, sourceUrl = finalUrl)
         return MediaExtractionResult(
             sourceUrl = finalUrl,
             platform = SocialPlatform.PINTEREST,
             kind = parsed.kind,
             items = items,
             username = parsed.username,
-            caption = items.firstOrNull()?.caption,
-            errorMessage = if (items.isEmpty()) "Medya bulunamadı" else null
+            caption = items.firstOrNull()?.caption
         )
     }
 
@@ -298,41 +315,46 @@ class ScraperRepository {
 
     private fun resolveThreads(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "threads")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.THREADS, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.THREADS, platformId = "threads")
         val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.THREADS)
-        return MediaExtractionResult(link.url, SocialPlatform.THREADS, link.kind, items, link.username, items.firstOrNull()?.caption, items.isEmpty())
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.THREADS, platformId = "threads", html = html)
+        return MediaExtractionResult(link.url, SocialPlatform.THREADS, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 
     private fun resolveReddit(link: ParsedLink, quality: String): MediaExtractionResult {
         val jsonUrl = link.url.trimEnd('/') + ".json"
         val text = fetchText(jsonUrl, "reddit")
-            ?: fetchHtml(link.url, platformId = "reddit")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.REDDIT, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
-        val items = RedditParser.parse(text, link, quality)
-        return MediaExtractionResult(link.url, SocialPlatform.REDDIT, link.kind, items, link.username, items.firstOrNull()?.caption, items.isEmpty())
+        val html = text ?: fetchHtml(link.url, platformId = "reddit")
+        if (html == null) return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit")
+        val items = RedditParser.parse(html, link, quality)
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit", html = html)
+        return MediaExtractionResult(link.url, SocialPlatform.REDDIT, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 
     private fun resolveLinkedIn(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "linkedin")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.LINKEDIN, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.LINKEDIN, platformId = "linkedin")
         val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.LINKEDIN)
-        val needAuth = items.isEmpty() && (html.contains("authwall", true) || html.contains("login", true))
-        return MediaExtractionResult(link.url, SocialPlatform.LINKEDIN, link.kind, items, link.username, items.firstOrNull()?.caption, needAuth)
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.LINKEDIN, platformId = "linkedin", html = html)
+        return MediaExtractionResult(link.url, SocialPlatform.LINKEDIN, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 
     private fun resolveSnapchat(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "snapchat")
-            ?: return MediaExtractionResult(link.url, SocialPlatform.SNAPCHAT, link.kind, emptyList(), link.username, errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.SNAPCHAT, platformId = "snapchat")
         val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.SNAPCHAT)
-        return MediaExtractionResult(link.url, SocialPlatform.SNAPCHAT, link.kind, items, link.username, items.firstOrNull()?.caption, items.isEmpty())
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.SNAPCHAT, platformId = "snapchat", html = html)
+        return MediaExtractionResult(link.url, SocialPlatform.SNAPCHAT, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 
     private fun resolveGeneric(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url)
-            ?: return MediaExtractionResult(link.url, SocialPlatform.GENERIC, link.kind, emptyList(), null, errorMessage = "Sayfa alınamadı")
+            ?: return failure(link, platform = SocialPlatform.GENERIC, platformId = "generic")
         val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.GENERIC)
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.GENERIC, platformId = "generic", html = html)
         return MediaExtractionResult(link.url, SocialPlatform.GENERIC, link.kind, items, null, items.firstOrNull()?.caption)
     }
+
 
     // ---------------------------------------------------------------------
     // Kalite + tür yardımcıları

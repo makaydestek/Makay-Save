@@ -24,3 +24,5 @@ APK/*.log
 # Keystores - never commit
 *.jks
 *.keystore
+keystore/PASSWORD.txt
+

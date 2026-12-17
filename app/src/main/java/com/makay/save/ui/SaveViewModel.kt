@@ -71,6 +71,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
     val sessionMeta: StateFlow<Map<String, String>> = _sessionMeta.asStateFlow()
 
     private val knownIds = HashSet<String>()
+    private var pendingShareAutoDownload = false
 
     init {
         viewModelScope.launch {
@@ -161,8 +162,23 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                     error = if (result.items.isEmpty() && !needsWebLogin) (result.errorMessage ?: "Medya bulunamadı") else null
                 )
             }
-            if (result.items.isNotEmpty()) recordHistory(result)
+            if (result.items.isNotEmpty()) {
+                recordHistory(result)
+                // Paylaşımdan açılışta otomatik indirme (ayar açıksa)
+                val openFromShare = pendingShareAutoDownload
+                pendingShareAutoDownload = false
+                if (openFromShare && settingsStore.get().autoDownloadOnShare) {
+                    downloadSelected(all = true)
+                }
+            } else {
+                pendingShareAutoDownload = false
+            }
         }
+    }
+
+    /** Paylaş menüsünden açıldıysa ve "otomatik indir" ayarı açıksa analiz sonrası indir. */
+    fun markOpenedFromShare() {
+        pendingShareAutoDownload = true
     }
 
     /**
@@ -171,6 +187,10 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun applyCollectedMedia(pageUrl: String, urls: List<String>, caption: String? = null, username: String? = null) {
         val link = LinkUtils.parseLink(pageUrl)
+        // WebView oturumundaki çerezleri HTTP/indirme motoru için kavanoza kopyala
+        if (!link.platform.isGeneric) {
+            runCatching { com.makay.save.net.WebCookieBridge.syncForUrl(sessionStore, pageUrl, link.platform) }
+        }
         val quality = settingsStore.get().quality
         val base = _resolve.value.result ?: MediaExtractionResult(
             sourceUrl = pageUrl,
@@ -211,6 +231,19 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         _resolve.update { state ->
             if (state.result?.items?.isNotEmpty() == true) state
             else state.copy(analyzing = false, error = "Bu sayfada medya bulunamadı. Giriş yaptıktan sonra tekrar deneyin.")
+        }
+    }
+
+    /** Kart üzerindeki kalite varyantı seçimi: medyanın ana URL'sini varyantla değiştirir. */
+    fun selectVariantFor(itemId: String, variant: com.makay.save.data.model.MediaVariant) {
+        _resolve.update { state ->
+            val result = state.result ?: return@update state
+            val updatedItems = result.items.map { item ->
+                if (item.id == itemId && variant.url != item.url) {
+                    item.copy(url = variant.url, type = variant.type, width = variant.width ?: item.width, height = variant.height ?: item.height)
+                } else item
+            }
+            state.copy(result = result.copy(items = updatedItems))
         }
     }
 
@@ -351,6 +384,8 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
     /** WebView girişinden sonra çağrılır; çerezleri kalıcı hale getirir. */
     fun onWebLoginFinished(platformId: String, username: String? = null) {
         val platform = SocialPlatform.fromId(platformId)
+        // WebView çerezlerini OkHttp kavanozuna aktar (HTTP ayrıştırma + indirme motoru kullanabilsin)
+        runCatching { com.makay.save.net.WebCookieBridge.syncWebViewToStore(sessionStore, platform) }
         sessionStore.persist(platformId)
         if (!username.isNullOrBlank()) sessionStore.setUsername(platformId, username)
         refreshSessions()

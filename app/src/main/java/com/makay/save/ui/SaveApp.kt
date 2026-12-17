@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import android.Manifest
 import android.content.Context
@@ -53,6 +53,25 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
     val scope = rememberCoroutineScope()
     val resolveState by vm.resolve.collectAsStateWithLifecycle()
     var lastLink by remember { mutableStateOf<String?>(null) }
+    // Android TV / Leanback tespiti: uygulama genelinde D-pad odak modunu etkinleştirir
+    val isTv = remember { TvSystem.detect(context).also { TvSystem.isTv = it } }
+    // Uygulama kilidi: PIN/biyometrik etkinse soğuk açılışta kilit ekranı gösterilir
+    val appLock = remember { com.makay.save.security.AppLockManager(context) }
+    var isLocked by remember { mutableStateOf(appLock.shouldLock()) }
+    // Uygulama arka plana alınıp geri gelince (60 sn sonra) yeniden kilitlenir
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && appLock.isAnyLockEnabled() && !isLocked) {
+                if (appLock.shouldLock()) isLocked = true
+            }
+            // Not: shouldLock() son açılış/kilit açma zamanına göre karar verir; ON_STOP'ta
+            // zaman damgasını yenilemiyoruz ki 60 sn sonra ON_RESUME'da kilit devreye girsin.
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalIsTvMode provides isTv) {
 
     // DÄ±ÅŸarÄ±dan gelen paylaÅŸÄ±m / baÄŸlantÄ±
     LaunchedEffect(initialLink) {
@@ -106,6 +125,14 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            // Kilit etkinse içeriği göstermeden önce PIN/biyometrik ekranı
+            if (isLocked) {
+                AppLockScreen(onSuccess = {
+                    isLocked = false
+                    appLock.markUnlocked()
+                })
+                return@Box
+            }
             when (current) {
                 is AppScreen.Home -> HomeScreen(
                     vm = vm,
@@ -129,8 +156,25 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                         nav.navigate(AppScreen.WebBrowse(url, platformId))
                     },
                     onOpenAccounts = { nav.navigate(AppScreen.Accounts) },
-                    onOpenViewer = { itemId -> nav.navigate(AppScreen.MediaViewer(itemId)) }
+                    onOpenViewer = { itemId -> nav.navigate(AppScreen.MediaViewer(itemId)) },
+                    onScanProfile = { url, platformId -> nav.navigate(AppScreen.ProfileScan(url, platformId)) }
                 )
+
+                is AppScreen.ProfileScan -> ProfileScanScreen(
+                    url = current.url,
+                    platformId = current.platformId,
+                    onBack = { nav.pop() },
+                    onDone = { profileUrl, username, postUrls ->
+                        vm.applyProfilePostLinks(profileUrl, current.platformId, username, postUrls)
+                        nav.pop()
+                    }
+                )
+
+                is AppScreen.Lock -> AppLockScreen(onSuccess = { nav.resetTo(AppScreen.Home) })
+
+                is AppScreen.Pro -> ProScreen(onBack = { nav.pop() })
+
+                is AppScreen.Legal -> LegalScreen(onBack = { nav.pop() })
 
                 is AppScreen.MediaViewer -> {
                     val item = resolveState.result?.items?.firstOrNull { it.id == current.itemId }
@@ -157,7 +201,13 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
 
                 is AppScreen.Downloads -> DownloadsScreen(vm = vm)
 
-                is AppScreen.Settings -> SettingsScreen(vm = vm)
+                is AppScreen.Gallery -> GalleryScreen(vm = vm)
+
+                is AppScreen.Settings -> SettingsScreen(
+                    vm = vm,
+                    onOpenLegal = { nav.navigate(AppScreen.Legal) },
+                    onOpenPro = { nav.navigate(AppScreen.Pro) }
+                )
 
                 is AppScreen.History -> HistoryScreen(
                     vm = vm,
@@ -190,6 +240,12 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                         nav.pop()
                     },
                     onPostsFound = { profileUrl, username, postUrls, hasMore ->
+                        runCatching {
+                            com.makay.save.net.WebCookieBridge.syncForUrl(
+                                vm.sessionStore, profileUrl,
+                                com.makay.save.util.LinkUtils.parseLink(profileUrl).platform
+                            )
+                        }
                         vm.applyProfilePostLinks(profileUrl, current.platformId, username, postUrls, hasMore = hasMore)
                         nav.pop()
                     },
@@ -205,6 +261,7 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
             }
         }
     }
+    }
 }
 
 @Composable
@@ -216,8 +273,9 @@ private fun BottomTabs(current: AppScreen, downloadBadge: Int, onSelect: (AppScr
     ) {
         TabItem("Ana Sayfa", AppIcons.Home, current is AppScreen.Home) { onSelect(AppScreen.Home) }
         TabItem("Hesaplar", AppIcons.Lock, current is AppScreen.Accounts) { onSelect(AppScreen.Accounts) }
+        TabItem("Galeri", AppIcons.Download, current is AppScreen.Gallery) { onSelect(AppScreen.Gallery) }
         TabItem(
-            "Ä°ndirilenler",
+            "İndirilenler",
             AppIcons.Download,
             current is AppScreen.Downloads,
             badge = downloadBadge

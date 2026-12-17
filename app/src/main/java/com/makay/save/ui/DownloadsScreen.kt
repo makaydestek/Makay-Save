@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +56,8 @@ fun DownloadsScreen(vm: SaveViewModel) {
     val active by vm.active.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var zipBusy by remember { mutableStateOf(false) }
 
     var filter by remember { mutableStateOf("all") }
     val filtered = remember(records, filter) {
@@ -74,7 +78,15 @@ fun DownloadsScreen(vm: SaveViewModel) {
             title = "Ä°ndirilenler",
             actions = {
                 if (doneCount > 0) {
-                    SecondaryButton(text = "TamamlananlarÄ± temizle", icon = AppIcons.Delete, onClick = { vm.clearCompleted() })
+                    SecondaryButton(text = "ZIP", icon = AppIcons.Download, onClick = {
+                        zipBusy = true
+                        scope.launch {
+                            val zipResult = com.makay.save.worker.ZipAssistant.archiveDone(context, vm.downloadsRepo)
+                            zipBusy = false
+                            AppNotice.show(zipResult.message)
+                        }
+                    })
+                    SecondaryButton(text = "Temizle", icon = AppIcons.Delete, onClick = { vm.clearCompleted() })
                 }
             }
         )

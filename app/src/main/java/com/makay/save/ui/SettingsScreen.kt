@@ -42,7 +42,7 @@ import com.makay.save.util.Sanitize
 
 /** Ayarlar sekmesi: indirme tercihleri, güvenlik, güncelleme, hakkında. */
 @Composable
-fun SettingsScreen(vm: SaveViewModel) {
+fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onOpenPro: (() -> Unit)? = null) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var confirmClearSessions by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
@@ -50,6 +50,7 @@ fun SettingsScreen(vm: SaveViewModel) {
 
     // Güncelleme yöneticisi (MakayCleaner ile aynı GitHub Releases akışı)
     val context = LocalContext.current
+    val lockContext = context
     val activity = remember(context) { context.findActivity() as? FragmentActivity }
     val updateVm: AppUpdateViewModel? = if (activity != null) {
         viewModel(
@@ -205,6 +206,133 @@ fun SettingsScreen(vm: SaveViewModel) {
         }
 
 
+
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp)) {
+                Column {
+                    Text("Güvenlik", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    val lockMgr = remember { com.makay.save.security.AppLockManager(lockContext) }
+                    var pinEnabled by remember { mutableStateOf(lockMgr.isPinEnabled()) }
+                    var pinDialog by remember { mutableStateOf(false) }
+                    SettingRow(
+                        title = "Uygulama kilidi (PIN)",
+                        subtitle = if (pinEnabled) "Etkin — uygulama açılışında PIN/biyometrik istenir" else "Kapalı"
+                    ) {
+                        Switch(checked = pinEnabled, onCheckedChange = { v ->
+                            if (v) pinDialog = true else {
+                                lockMgr.removePin()
+                                pinEnabled = false
+                                AppNotice.show("Uygulama kilidi kaldırıldı")
+                            }
+                        })
+                    }
+                    if (pinEnabled) {
+                        SettingRow(
+                            title = "Biyometrik doğrulama",
+                            subtitle = "PIN yerine parmak izi / yüz tanıma"
+                        ) {
+                            var bio by remember { mutableStateOf(lockMgr.isBiometricEnabled()) }
+                            Switch(checked = bio, onCheckedChange = { v ->
+                                lockMgr.setBiometricEnabled(v)
+                                bio = v
+                            })
+                        }
+                    }
+                    if (pinDialog) {
+                        var pin by remember { mutableStateOf("") }
+                        AlertDialog(
+                            onDismissRequest = { pinDialog = false },
+                            title = { Text("PIN belirle") },
+                            text = {
+                                Column {
+                                    Text("En az 4 haneli bir PIN girin. PIN cihazda şifreli saklanır.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = pin,
+                                        onValueChange = { v -> if (v.length <= 12 && v.all { it.isDigit() }) pin = v },
+                                        singleLine = true,
+                                        label = { Text("PIN") },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = pin.length >= 4,
+                                    onClick = {
+                                        if (lockMgr.setPin(pin)) {
+                                            pinEnabled = true
+                                            pinDialog = false
+                                            AppNotice.show("Uygulama kilidi etkinleştirildi")
+                                        }
+                                    }
+                                ) { Text("Kaydet") }
+                            },
+                            dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("İptal") } }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp)) {
+                Column {
+                    Text("Uygulama", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    SettingRow(
+                        title = "Paylaşımdan otomatik indir",
+                        subtitle = "Paylaş menüsünden açıldığında tüm medyayı hemen indir"
+                    ) {
+                        Switch(
+                            checked = settings.autoDownloadOnShare,
+                            onCheckedChange = { v -> vm.updateSettings { it.copy(autoDownloadOnShare = v) } }
+                        )
+                    }
+                    DividerLine()
+                    SettingRow(
+                        title = "Dil",
+                        subtitle = "İngilizce arayüz için İngilizce'yi seçin (yeniden başlatmada uygulanır)"
+                    ) {
+                        val ctx = lockContext
+                        com.makay.save.util.Lang.Lang.entries.forEach { lang ->
+                            Pill(
+                                text = lang.display,
+                                selected = com.makay.save.util.Lang.current() == lang,
+                                onClick = { com.makay.save.util.Lang.set(ctx, lang) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp), onClick = { onOpenLegal?.invoke() }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Kullanım koşulları ve gizlilik", fontWeight = FontWeight.SemiBold)
+                        Text("Platform bağımsızlığı, lisanslar, gizlilik", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        if (com.makay.save.util.ProManager.isGatingEnabled()) {
+            item {
+                RoundedCard(contentPadding = PaddingValues(14.dp), onClick = { onOpenPro?.invoke() }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("MakaySave Pro", fontWeight = FontWeight.SemiBold)
+                            Text("Pro özellikler ve kod doğrulama", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {

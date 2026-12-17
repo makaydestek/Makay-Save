@@ -200,7 +200,8 @@ class AppSettingsStore private constructor(context: Context) {
             saveOriginalName = secure.getBoolean(KEY_ORIGINAL_NAME, false),
             saveMetadata = secure.getBoolean(KEY_METADATA, true),
             encryptSessions = secure.getBoolean(KEY_ENCRYPT_SESSIONS, true),
-            firstLaunchDone = secure.getBoolean(KEY_FIRST_LAUNCH, false)
+            firstLaunchDone = secure.getBoolean(KEY_FIRST_LAUNCH, false),
+            autoDownloadOnShare = secure.getBoolean(KEY_AUTO_SHARE, false)
         )
     }
 
@@ -222,6 +223,7 @@ class AppSettingsStore private constructor(context: Context) {
         secure.saveBoolean(KEY_METADATA, s.saveMetadata)
         secure.saveBoolean(KEY_ENCRYPT_SESSIONS, s.encryptSessions)
         secure.saveBoolean(KEY_FIRST_LAUNCH, s.firstLaunchDone)
+        secure.saveBoolean(KEY_AUTO_SHARE, s.autoDownloadOnShare)
     }
 
     companion object {
@@ -234,6 +236,7 @@ class AppSettingsStore private constructor(context: Context) {
         private const val KEY_METADATA = "cfg_metadata"
         private const val KEY_ENCRYPT_SESSIONS = "cfg_encrypt_sessions"
         private const val KEY_FIRST_LAUNCH = "cfg_first_launch"
+        private const val KEY_AUTO_SHARE = "cfg_auto_share"
 
         @Volatile
         private var instance: AppSettingsStore? = null

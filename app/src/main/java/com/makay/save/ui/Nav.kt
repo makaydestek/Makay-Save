@@ -8,12 +8,17 @@ sealed interface AppScreen {
     data object Home : AppScreen
     data object Accounts : AppScreen
     data object Downloads : AppScreen
+    data object Gallery : AppScreen
     data object Settings : AppScreen
     data object History : AppScreen
     data class LinkResult(val url: String) : AppScreen
     data class WebLogin(val platformId: String, val nextUrl: String? = null) : AppScreen
     data class WebBrowse(val url: String, val platformId: String) : AppScreen
     data class MediaViewer(val itemId: String) : AppScreen
+    data class ProfileScan(val url: String, val platformId: String) : AppScreen
+    data object Lock : AppScreen
+    data object Pro : AppScreen
+    data object Legal : AppScreen
 }
 
 /** Tek back stack ile ekran gezinmesi. */

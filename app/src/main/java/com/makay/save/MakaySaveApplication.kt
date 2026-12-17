@@ -72,7 +72,19 @@ class MakaySaveApplication : Application() {
         // Kesilen indirmeleri kuyruğa geri al
         runCatching { downloadsRepo.requeueInterrupted() }
 
+        // Ağ geri geldiğinde bekleyen kuyruğu otomatik devam ettir (Wi-Fi zorunluluğu dahil)
+        networkWatcher = com.makay.save.worker.NetworkWatcher(this).also { watcher ->
+            watcher.start { engine.resume() }
+        }
+
         createNotificationChannel()
+    }
+
+    private var networkWatcher: com.makay.save.worker.NetworkWatcher? = null
+
+    override fun onTerminate() {
+        networkWatcher?.stop()
+        super.onTerminate()
     }
 
     private fun registerSessionHosts(sessions: SessionStore) {

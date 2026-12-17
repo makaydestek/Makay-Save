@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +60,8 @@ fun LinkResultScreen(
     onBack: () -> Unit,
     onOpenWebBrowse: (url: String) -> Unit,
     onOpenAccounts: () -> Unit,
-    onOpenViewer: (itemId: String) -> Unit = {}
+    onOpenViewer: (itemId: String) -> Unit = {},
+    onScanProfile: (url: String, platformId: String) -> Unit = { _, _ -> }
 ) {
     val state by vm.resolve.collectAsStateWithLifecycle()
     val result = state.result
@@ -104,17 +105,18 @@ fun LinkResultScreen(
                     CircleIcon(AppIcons.Lock, tint = MaterialTheme.colorScheme.tertiary, size = 72.dp)
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        if (result.requiresLogin) "Bu iÃ§erik giriÅŸ gerektiriyor" else "Medya bulunamadÄ±",
+                        if (result.requiresLogin) "Bu içerik giriş gerektiriyor" else (result.errorMessage ?: "Medya bulunamadı"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Gizli tarayÄ±cÄ±da hesabÄ±nÄ±zla giriÅŸ yapÄ±p sayfayÄ± aÃ§abilir ya da â€œHesaplarâ€ sekmesinden hesabÄ±nÄ±zÄ± baÄŸlayabilirsiniz.",
+                        result.problemHint ?: "Gizli tarayıcıda hesabınızla giriş yapıp sayfayı açabilir ya da Hesaplar sekmesinden hesabınızı bağlayabilirsiniz.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    Spacer(Modifier.height(18.dp))
+
                     PrimaryButton(
                         text = "Gizli tarayÄ±cÄ±da aÃ§ (giriÅŸ yap â†’ medyayÄ± topla)",
                         icon = AppIcons.Public,
@@ -127,10 +129,10 @@ fun LinkResultScreen(
                         onClick = onOpenAccounts,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    val err = result.errorMessage
-                    if (!err.isNullOrBlank()) {
+                    val problem = com.makay.save.parser.ExtractionProblem.entries.firstOrNull { it.name == result.problemCode }
+                    if (problem != null) {
                         Spacer(Modifier.height(10.dp))
-                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Teşhis: ${problem.name}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -218,16 +220,19 @@ fun LinkResultScreen(
                                     item = item,
                                     selected = item.id in state.selectedIds,
                                     onToggleSelect = { vm.toggleSelect(item.id) },
-                                    onOpen = { onOpenViewer(item.id) }
+                                    onOpen = { onOpenViewer(item.id) },
+                                    onSelectVariant = { variant ->
+                                        vm.selectVariantFor(item.id, variant)
+                                    }
                                 )
                             }
                         }
                         if (isProfileListing) {
                             item {
                                 SecondaryButton(
-                                    text = "Profilde daha fazla gÃ¶nderi iÃ§in gizli tarayÄ±cÄ±da kaydÄ±r",
+                                    text = "Profili tara (otomatik kaydır → tüm gönderiler)",
                                     icon = AppIcons.Public,
-                                    onClick = { onOpenWebBrowse(result.sourceUrl) },
+                                    onClick = { onScanProfile(result.sourceUrl, result.platform.id) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -278,7 +283,7 @@ private fun typeFilterLabel(type: MediaType): String = when (type) {
 
 /** Tek medya Ã¶ÄŸesi kartÄ± (fotoÄŸraf/video Ã¶nizleme + seÃ§im). */
 @Composable
-private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: () -> Unit, onOpen: () -> Unit = {}) {
+private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: () -> Unit, onOpen: () -> Unit = {}, onSelectVariant: ((com.makay.save.data.model.MediaVariant) -> Unit)? = null) {
     val context = LocalContext.current
     val preview = item.thumbnailUrl ?: item.url
     val request = remember(item.url, item.type) {
@@ -356,16 +361,43 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                         .padding(3.dp)
                 )
                 // Kalite varyantÄ± sayÄ±sÄ±
+                // Kalite varyantı seçici
                 val variantCount = item.allVariants.size
                 if (variantCount > 1) {
+                    var showVariants by remember(item.id) { mutableStateOf(false) }
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(8.dp)
                             .background(Color(0xCC000000), RoundedCornerShape(8.dp))
+                            .clickable { showVariants = !showVariants }
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
-                        Text("$variantCount kalite", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Text("$variantCount kalite ▾", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (showVariants) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(bottom = 36.dp, end = 8.dp)
+                                .background(Color(0xE6000000), RoundedCornerShape(10.dp))
+                                .padding(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            item.allVariants.forEachIndexed { idx, variant ->
+                                Text(
+                                    variant.quality.ifBlank { "V${idx + 1}" },
+                                    color = if (variant.url == item.url) Color(0xFF68D6A3) else Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier
+                                        .clickable {
+                                            onSelectVariant?.invoke(variant)
+                                            showVariants = false
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

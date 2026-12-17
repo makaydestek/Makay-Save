@@ -79,9 +79,9 @@ REM ============================================================
 git add -A >nul 2>&1
 git diff --cached --quiet >nul 2>&1
 if errorlevel 1 (
-    git commit -m "MakaySave v%VERSION%: birikimli guncelleme" >nul 2>&1
+    call "%~dp0tool\git_commit.cmd" -m "MakaySave v%VERSION%: birikimli guncelleme" >nul 2>&1
     if errorlevel 1 (
-        echo [HATA] Commit basarisiz. (git kimligi / depo durumu kontrol edin)
+        echo [HATA] Commit basarisiz. (tool\git_commit.cmd / depo durumu kontrol edin)
         goto :END_FAIL
     )
     echo  [OK] Acik degisiklikler commit edildi.
@@ -138,10 +138,10 @@ REM ============================================================
 echo [5/6] Depoya yayinlaniyor (git commit + push)...
 REM ============================================================
 git add "VERSION.txt" >nul 2>&1
-git commit -m "Yayin: MakaySave v%VERSION%" -- "VERSION.txt" >nul 2>&1
-git push origin main >nul 2>&1
+call "%~dp0tool\git_commit.cmd" -m "Yayin: MakaySave v%VERSION%" -- "VERSION.txt" >nul 2>&1
+git push -u origin main >nul 2>&1
 if errorlevel 1 (
-    echo  [UYARI] Depoya itilemedi - manuel "git push" yapin.
+    echo  [UYARI] Depoya itilemedi - manuel "git push -u origin main" yapin.
 ) else (
     echo  [OK] origin/main guncellendi.
 )
@@ -158,7 +158,7 @@ if errorlevel 1 (
 set "TAG=%VERSION%"
 gh release view "%TAG%" --repo %REPO% >nul 2>&1
 if errorlevel 1 (
-    gh release create "%TAG%" "%APK_TARGET%" "%SHA_TARGET%" --repo %REPO% --title "%VERSION%" --notes "MakaySave %VERSION%"
+    gh release create "%TAG%" "%APK_TARGET%" "%SHA_TARGET%" --repo %REPO% --title "MakaySave %VERSION%" --notes "MakaySave %VERSION% - sosyal medya kaydedici. APK imzali ve SHA-256 dogrulamali. Detaylar: CHANGELOG.md"
 ) else (
     gh release upload "%TAG%" "%APK_TARGET%" "%SHA_TARGET%" --repo %REPO% --clobber
 )
