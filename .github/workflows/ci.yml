@@ -26,8 +26,13 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Android SDK kur
-        uses: android-actions/setup-android@v3
+      # GitHub ubuntu-runner imajında Android SDK + build-tools önceden kuruludur.
+      # (android-actions/setup-android@v3 artık kaldırılmış "tools" paketini kurmaya çalışıp hata veriyor.)
+      - name: Android SDK ortamını hazırla
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
+          echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
 
       - name: Gradle'ı çalıştırılabilir yap
         run: chmod +x gradlew
