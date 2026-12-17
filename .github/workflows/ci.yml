@@ -35,7 +35,10 @@ jobs:
           echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
 
       - name: Gradle'ı çalıştırılabilir yap
-        run: chmod +x gradlew
+        # Repo Windows'ta geliştirildiği için gradlew CRLF gelebilir; Linux'ta CRLF shebang hatasına yol açar.
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
 
       - name: Birim testleri
         run: ./gradlew testDebugUnitTest lintDebug --console=plain
