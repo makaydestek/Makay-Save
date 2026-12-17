@@ -181,8 +181,8 @@ fun LinkResultScreen(
                         Spacer(Modifier.height(8.dp))
                         // SeÃ§im eylemleri
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            SecondaryButton(text = "TÃ¼mÃ¼nÃ¼ seÃ§", onClick = { vm.selectAll() })
-                            SecondaryButton(text = "SeÃ§imi temizle", onClick = { vm.clearSelection() })
+                            SecondaryButton(text = "Tümünü seç (filtreli)", onClick = { vm.setSelectionForVisible(visible.map { it.id }.toSet()) })
+                            SecondaryButton(text = "Seçimi temizle", onClick = { vm.clearSelection() })
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "${state.selectedIds.count { id -> visible.any { it.id == id } }} seÃ§ili",

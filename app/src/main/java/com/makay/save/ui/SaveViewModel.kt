@@ -266,6 +266,11 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         _resolve.update { it.copy(selectedIds = emptySet()) }
     }
 
+    /** Görünen (filtrelenmiş) öğeleri seçime ekler/ayarlar. */
+    fun setSelectionForVisible(ids: Set<String>) {
+        _resolve.update { it.copy(selectedIds = it.selectedIds + ids) }
+    }
+
     fun visibleItems(state: ResolveUiState): List<MediaItem> {
         val items = state.result?.items ?: return emptyList()
         val filter = state.filterType ?: return items
