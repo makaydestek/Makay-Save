@@ -122,6 +122,35 @@ görevi yalnızca paket üretildiyse çalışır; temizlik sırasında APK silin
 gradlew testDebugUnitTest
 ```
 
-40 birim testi: bağlantı ayrıştırma (`LinkUtilsTest`), platform ayrıştırıcıları gerçekçi HTML/JSON
-örnekleriyle (`ParsersTest`), JS çıkarıcı denetimleri (`WebExtractorScriptTest`), adlandırma/biçim
-(`FormatUtilsTest`), gezinme yığını (`AppNavigatorTest`).
+69 birim testi: bağlantı ayrıştırma (`LinkUtilsTest`), platform ayrıştırıcıları gerçekçi HTML/JSON
+örnekleriyle (`ParsersTest`), çoklu platform örnek sağlık kontrolü (`ParserDiagnosticsTest`),
+ayrıştırma teşhisi (`ExtractionDiagnosticsTest`), JS çıkarıcı denetimleri (`WebExtractorScriptTest`),
+indirme tekrar politikası (`DownloadRetryPolicyTest`), adlandırma/biçim (`FormatUtilsTest`),
+PIN/kilit politikası (`AppLockPolicyTest`), dil (`LangTest`), OTA bütünlük/SHA kapısı
+(`ApkIntegrityVerifierTest`, `AppUpdateShaGateTest`), gezinme yığını (`AppNavigatorTest`).
+
+## Geliştirme durumu
+
+Tüm planlı aşamalar tamamlandı: otomatik güncelleme (GitHub Releases OTA), ayrıştırma teşhisi ve
+canlı HTML test aracı, indirme güvenilirliği (oturumlu yeniden deneme + ağ izleyici), uygulama içi
+medya galerisi, toplu ZIP arşivi, otomatik kaydırmalı profil tarama, WebView↔OkHttp çerez köprüsü,
+Android TV D-pad odak modu, TR/EN dil altyapısı, PIN/biyometrik uygulama kilidi, Pro kapısı,
+kullanım koşulları/gizlilik ekranı, GitHub Actions CI ve sürüm disiplini (`VERSION.txt`,
+`CHANGELOG.md`, `APK-Hazirla.bat`).
+
+### Yeni sürüm yayınlama
+
+```bat
+APK-Hazirla.bat /nopause
+```
+
+Sırasıyla: açık değişiklikleri commit → `VERSION.txt` artır → imzalı release APK derle
+(`APK/MakaySave_vX.Y.Z.apk` + `.sha256` + mapping) → commit + `git push -u origin main` →
+GitHub Release + APK/SHA yükle. Uygulama bir sonraki açılışta yeni sürümü bildirir; Ayarlar →
+Güncelleme → "Güncelleme kontrol et" ile de kontrol edilir.
+
+### CI
+
+`.github/workflows/ci.yml` her push'ta `testDebugUnitTest`, `lintDebug`, `assembleDebug` ve
+`compileReleaseKotlin` çalıştırır; test raporları ve debug APK artifact olarak yüklenir.
+(Android SDK, ubuntu-runner imajında hazır bulunur; `gradlew` CRLF satır sonları CI'da düzeltilir.)
