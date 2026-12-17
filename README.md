@@ -78,7 +78,8 @@ MakayCleaner ile aynı güncelleme altyapısı kullanılır:
 3. Güncelle → APK + `.sha256` indirilir; her yönlendirme adımı allowlist ile doğrulanır, boyut sınırı
    uygulanır, **SHA-256 → paket adı → versionCode → imza** kontrolü yapılır, kurulum açılır.
 4. Ertele → bu oturumda diyalog kapanır; **Ayarlar → Güncelleme → Güncelleme kontrol et** ile
-   tekrar kontrol edilebilir.
+   tekrar kontrol edilebilir. İlk yayın için GitHub `releases/latest` henüz boşken kontrol
+   "Henüz GitHub Release yok" mesajı ile bilgilendirir.
 5. İmza uyuşmazlığında (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) kurulum iptal edilir; bu yüzden
    release APK'ları her zaman aynı üretim keystore'u ile imzalanmalıdır.
 
