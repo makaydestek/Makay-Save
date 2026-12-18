@@ -3,6 +3,22 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.7] - 2026-12-18
+
+### Düzeltilen
+- **Bağlantı sonundaki `==`**: `LinkUtils.cleanUrl` kopyalama sonrası eklenen `==` / `=` ekini ve takip
+  parametrelerini (`igsh`, `utm_*`, `img_index` vb.) temizler; `normalizeForFetch` Instagram linkini sadeleştirir.
+- **Carousel fotoğrafları**: `ScraperRepository.dedupeItems` artık yalnızca `?` öncesi path'e değil tam URL'ye
+  bakar; farklı sorgu/parçalı 10+ fotoğraf tek medyaya düşmez (12 medya = 12 farklı fotoğraf).
+- **Orijinal dosya adı**: İndirilenler artık `makay_xxx` / `instagram_@user_photo_...` olarak değil,
+  içerik açıklaması → URL'deki anlamlı ad → `kullanici_shortcode` sırasıyla adlandırılır (`nasa_DhDhSkbDZNc.jpg`,
+  `Gün batımı manzarası.jpg`). `saveOriginalName` varsayılanı açık.
+
+### Eklenen
+- **Otomatik yapıştır + çöz + indir**: Ana Sayfa pano otomatik algılaması artık bağlantıyı otomatik yapıştırıp
+  çözer (uygulama öne her geldiğinde, aynı link için tekrar etmez); paylaş menüsünden açılışta otomatik indirme.
+- `LinkCleanTest`: `==` temizliği, `normalizeForFetch` ve dedupe davranışı testleri.
+
 ## [1.0.4] - 2026-12-18
 
 ### Değişen

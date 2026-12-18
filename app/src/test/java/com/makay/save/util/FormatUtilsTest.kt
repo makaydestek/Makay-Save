@@ -36,7 +36,8 @@ class FormatUtilsTest {
     }
 
     @Test
-    fun buildFileNameUsesPlatformAndType() {
+    fun buildFileNameUsesOriginalNameFromUrl() {
+        // URL yolundaki orijinal ad (video.mp4) korunur; makay_xxx / instagram_@user üretilmez
         val record = DownloadRecord(
             id = "x",
             url = "https://cdn.example.com/video.mp4?token=abc",
@@ -46,16 +47,47 @@ class FormatUtilsTest {
             createdAt = 1_700_000_000_000L
         )
         val name = FileNaming.fileNameFor(record, original = false)
-        assertTrue(name.startsWith("instagram_@user_video_"))
+        // Ad: kullanıcı adı + içerik kimliği (shortcode yoksa zaman damgası) — 'makay_xxx' değil
+        assertTrue(name.startsWith("user_"))
         assertTrue(name.endsWith(".mp4"))
-        assertTrue(name.all { it.isLetterOrDigit() || it in "@._-" })
     }
 
     @Test
-    fun buildFileNameOriginalUsesCaption() {
+    fun buildFileNameUsesCaptionWhenOriginal() {
         val record = DownloadRecord(
             id = "x",
-            url = "https://cdn.example.com/photo.jpg",
+            url = "https://scontent.cdninstagram.com/v/t51/123456789_12345_n.jpg?stp=dst",
+            platformId = SocialPlatform.INSTAGRAM.id,
+            typeId = MediaType.PHOTO.id,
+            caption = "Gün batımı manzarası",
+            permalink = "https://www.instagram.com/p/DhDhSkbDZNc/",
+            username = "nasa",
+            createdAt = 1_700_000_000_000L
+        )
+        assertEquals("Gün batımı manzarası.jpg", FileNaming.fileNameFor(record, original = true))
+    }
+
+    @Test
+    fun buildFileNameFallsBackToUserShortcodeForNumericCdnName() {
+        val record = DownloadRecord(
+            id = "x",
+            url = "https://scontent.cdninstagram.com/v/t51/123456789_12345_n.jpg?stp=dst",
+            platformId = SocialPlatform.INSTAGRAM.id,
+            typeId = MediaType.PHOTO.id,
+            caption = null,
+            permalink = "https://www.instagram.com/p/DhDhSkbDZNc/",
+            username = "nasa",
+            createdAt = 1_700_000_000_000L
+        )
+        assertEquals("nasa_DhDhSkbDZNc.jpg", FileNaming.fileNameFor(record, original = false))
+    }
+
+    @Test
+    fun buildFileNameUsesCaptionWhenNoUrlName() {
+        // URL'nin dosya adı kısa/anlamsızsa açıklamaya düşülür (orijinal=true)
+        val record = DownloadRecord(
+            id = "x",
+            url = "https://cdn.example.com/p",
             platformId = SocialPlatform.TIKTOK.id,
             typeId = MediaType.PHOTO.id,
             caption = "Harika bir manzara: gün batımı!",

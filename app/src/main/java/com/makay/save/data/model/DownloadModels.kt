@@ -11,6 +11,8 @@ data class DownloadRecord(
     val thumbnailUrl: String? = null,
     val permalink: String? = null,
     val sourceUrl: String? = null,
+    /** Sunucudan/CDN URL'sinden gelen orijinal dosya adı (varsa) — kayıt adı olarak tercih edilir. */
+    val originalName: String? = null,
     val fileName: String? = null,
     val localPath: String? = null,
     val mime: String? = null,
@@ -45,6 +47,7 @@ data class DownloadRecord(
                 thumbnailUrl = item.thumbnailUrl,
                 permalink = item.permalink,
                 sourceUrl = sourceUrl,
+                originalName = com.makay.save.worker.FileNaming.originalNameFromUrl(item.url),
                 progress = 0,
                 status = STATUS_QUEUED
             )
@@ -60,7 +63,7 @@ data class SaveSettings(
     val concurrentDownloads: Int = 3,
     val quality: String = QUALITY_BEST,
     val autoDetectClipboard: Boolean = true,
-    val saveOriginalName: Boolean = false,
+    val saveOriginalName: Boolean = true,
     val saveMetadata: Boolean = true,
     val encryptSessions: Boolean = true,
     val firstLaunchDone: Boolean = false,

@@ -155,12 +155,21 @@ class ParsersTest {
     }
 
     @Test
-    fun dedupeMergesVariants() {
-        val a = com.makay.save.data.model.MediaItem("1", SocialPlatform.INSTAGRAM, MediaType.PHOTO, "https://cdn/1.jpg", variants = listOf(com.makay.save.data.model.MediaVariant("https://cdn/1.jpg?q=1", type = MediaType.PHOTO)))
+    fun dedupeKeepsDistinctQueryImages() {
+        // Farklı sorgu/farklı medya → ayrı öğeler korunur (carousel fotoğrafları tek medyaya düşmez)
+        val a = com.makay.save.data.model.MediaItem("1", SocialPlatform.INSTAGRAM, MediaType.PHOTO, "https://cdn/1.jpg?q=1", variants = listOf(com.makay.save.data.model.MediaVariant("https://cdn/1.jpg?q=1", type = MediaType.PHOTO)))
         val b = com.makay.save.data.model.MediaItem("2", SocialPlatform.INSTAGRAM, MediaType.PHOTO, "https://cdn/1.jpg?q=2", variants = listOf(com.makay.save.data.model.MediaVariant("https://cdn/1.jpg?q=2", type = MediaType.PHOTO)))
         val merged = ScraperRepository().dedupeItems(listOf(a, b))
+        assertEquals(2, merged.size)
+    }
+
+    @Test
+    fun dedupeMergesSameExactUrlVariants() {
+        val a = com.makay.save.data.model.MediaItem("1", SocialPlatform.INSTAGRAM, MediaType.PHOTO, "https://cdn/1.jpg?q=1", variants = listOf(com.makay.save.data.model.MediaVariant("https://cdn/1.jpg?q=1", type = MediaType.PHOTO)))
+        val b = com.makay.save.data.model.MediaItem("2", SocialPlatform.INSTAGRAM, MediaType.PHOTO, "https://cdn/1.jpg?q=1", variants = listOf(com.makay.save.data.model.MediaVariant("https://cdn/1.jpg?q=3", type = MediaType.PHOTO)))
+        val merged = ScraperRepository().dedupeItems(listOf(a, b))
         assertEquals(1, merged.size)
-        assertTrue(merged.first().variants.size >= 1)
+        assertTrue(merged.first().variants.size >= 2)
     }
 
     @Test

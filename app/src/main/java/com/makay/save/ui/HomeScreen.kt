@@ -66,16 +66,35 @@ fun HomeScreen(
     }
     var clipSuggested by remember { mutableStateOf<String?>(null) }
 
-    // Pano otomatik algılama: uygulama öne geldiğinde bağlantı önerir
-    LaunchedEffect(settings.autoDetectClipboard) {
-        if (!settings.autoDetectClipboard) return@LaunchedEffect
+    // Pano otomatik algılama: uygulama öne geldiğinde bağlantıyı otomatik yapıştırır ve çözer
+    // (kullanıcı linki kopyalayıp uygulamayı açtığında ek adım gerekmesin).
+    var lastAutoFilled by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val clipReader: () -> String? = {
         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-        val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-        val url = LinkUtils.extractFirstUrl(clip)
-        if (url != null && url != state.inputUrl) {
-            val link = LinkUtils.parseLink(url)
-            if (link.platform != SocialPlatform.GENERIC) clipSuggested = url
+        cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+    }
+    fun autoFillFromClipboard() {
+        if (!settings.autoDetectClipboard) return
+        val clip = clipReader()
+        val url = LinkUtils.extractFirstUrl(clip) ?: return
+        val link = LinkUtils.parseLink(url)
+        if (link.platform == SocialPlatform.GENERIC) return
+        // Aynı bağlantıyı üst üste tekrar çözme; kullanıcı zaten başka bir girdiyle çalışıyorsa dokunma
+        if (url == lastAutoFilled || url == state.inputUrl) return
+        if (state.analyzing) return
+        lastAutoFilled = url
+        vm.pasteFromClipboard(url)
+        vm.analyze(url)
+    }
+    // İlk açılışta ve uygulama öne her geldiğinde
+    LaunchedEffect(settings.autoDetectClipboard) { autoFillFromClipboard() }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, settings.autoDetectClipboard) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) autoFillFromClipboard()
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LazyColumn(

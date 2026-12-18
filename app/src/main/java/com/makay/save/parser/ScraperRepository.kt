@@ -387,15 +387,22 @@ class ScraperRepository {
         }
     }
 
+    /**
+     * Aynı medyayı tekilleştirir.
+     * Instagram/TikTok CDN URL'lerinde benzersizlik `?` öncesindeki dosya adında (ve imza parametresinde) saklıdır;
+     * bu yüzden yalnızca path'i değil, tam URL'yi (sorgu ile) anahtar olarak kullanırız.
+     * Aksi hâlde bir gönderinin 10 farklı fotoğrafı aynı "scontent-.../..." path'iyle çakışıp tek medyaya düşebilir.
+     */
     fun dedupeItems(items: List<MediaItem>): List<MediaItem> {
         val seen = HashSet<String>()
         val out = mutableListOf<MediaItem>()
         items.forEach { item ->
-            // Aynı URL veya aynı ayrıntı tekrarını ele
-            val key = item.url.substringBefore('?').trimEnd('/')
-            if (seen.add(key)) out.add(item) else {
-                // Var olanı koru; eksik varyantı birleştir
-                val idx = out.indexOfFirst { it.url.substringBefore('?').trimEnd('/') == key }
+            val key = item.url.trim().trimEnd('/')
+            if (seen.add(key)) {
+                out.add(item)
+            } else {
+                // Aynı URL: var olanı koru, eksik varyantları birleştir
+                val idx = out.indexOfFirst { it.url.trim().trimEnd('/') == key }
                 if (idx >= 0) {
                     val old = out[idx]
                     val merged = old.copy(variants = (old.variants + item.variants).distinctBy { it.url })
@@ -404,6 +411,11 @@ class ScraperRepository {
             }
         }
         return out
+    }
+
+    /** Aynı dosya adını (path'in son parçası) taşıyan varlıkları tekilleştirmek için yardımcı anahtar. */
+    private fun dedupeKey(url: String): String {
+        return url.trim()
     }
 
     /** WebView'den gelen bir URL listesini indirme öğelerine çevirir. */

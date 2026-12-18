@@ -211,7 +211,7 @@ class AppSettingsStore private constructor(context: Context) {
             concurrentDownloads = secure.getInt(KEY_CONCURRENT, 3).coerceIn(1, 6),
             quality = secure.getString(KEY_QUALITY, SaveSettings.QUALITY_BEST),
             autoDetectClipboard = secure.getBoolean(KEY_AUTO_CLIPBOARD, true),
-            saveOriginalName = secure.getBoolean(KEY_ORIGINAL_NAME, false),
+            saveOriginalName = secure.getBoolean(KEY_ORIGINAL_NAME, true),
             saveMetadata = secure.getBoolean(KEY_METADATA, true),
             encryptSessions = secure.getBoolean(KEY_ENCRYPT_SESSIONS, true),
             firstLaunchDone = secure.getBoolean(KEY_FIRST_LAUNCH, false),

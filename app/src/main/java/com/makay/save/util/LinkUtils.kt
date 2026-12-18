@@ -35,11 +35,47 @@ object LinkUtils {
         return URL_REGEX.findAll(raw).map { cleanUrl(it.value) }.filter { it.isNotEmpty() }.toList()
     }
 
-    /** Sondaki yaygın noktalama / parantez kalıntılarını temizler. */
+    /** Sondaki yaygın noktalama / parantez / kopyalama kalıntılarını temizler. */
     fun cleanUrl(url: String): String {
-        var u = url.trim().trimEnd(')', ']', '}', ',', '.', ';', ':', '"', '\'', '>')
-        u = u.trimEnd('.')
+        var u = url.trim()
+        // Instagram/TikTok paylaşımından kopyalama bazen sona "==" ekler (base64 URL parçası gibi görünür)
+        while (u.endsWith("==") || u.endsWith("=")) {
+            val trimmed = u.trimEnd('=')
+            if (trimmed.isEmpty() || trimmed.endsWith("://")) break
+            u = trimmed
+        }
+        u = u.trimEnd(')', ']', '}', ',', '.', ';', ':', '"', '\'', '>', '<')
+        // "?" veya "&" ile biten kullanılamaz kuyrukları at
+        while (u.endsWith('?') || u.endsWith('&') || u.endsWith('#')) {
+            u = u.dropLast(1)
+        }
         return u
+    }
+
+    /**
+     * Instagram bağlantılarında takip parametrelerini (igsh, utm_*, img_index vb.) temizler;
+     * paylaşılan kopyada gelen ekstra parçalar ayrıştırıcıyı bozmasın.
+     */
+    fun normalizeForFetch(url: String): String {
+        val clean = cleanUrl(url)
+        return runCatching {
+            val uri = java.net.URI(clean)
+            val host = (uri.host ?: return@runCatching clean).lowercase()
+            if (!host.contains("instagram.com") && !host.contains("instagr.am")) return@runCatching clean
+            val query = uri.query
+            if (query.isNullOrBlank()) return@runCatching clean
+            val keep = query.split('&').filter { part ->
+                val key = part.substringBefore('=').lowercase()
+                // İçerik kimliğini etkilemeyen takip parametreleri
+                key !in setOf("igsh", "igshid", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "hl", "img_index", "utm_name", "s", "share_id")
+            }
+            if (keep.isEmpty()) {
+                // Sorgu tamamen gereksizse at
+                val withoutQuery = clean.substringBefore('?')
+                return@runCatching withoutQuery
+            }
+            clean
+        }.getOrDefault(clean)
     }
 
     /** Host'u normalize eder (www./m. öneklerini kaldırır). */

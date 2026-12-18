@@ -117,7 +117,9 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kullanıcı girdisini normalleştirip çözer. */
     fun analyze(rawInput: String = _resolve.value.inputUrl) {
-        val url = LinkUtils.extractFirstUrl(rawInput)?.let { LinkUtils.parseLink(it) }
+        // Sondaki "==" / takip parametreleri temizlenir; link platforma göre normalize edilir
+        val cleaned = LinkUtils.extractFirstUrl(rawInput) ?: LinkUtils.cleanUrl(rawInput)
+        val url = cleaned.trim().takeIf { it.startsWith("http", ignoreCase = true) }?.let { LinkUtils.parseLink(LinkUtils.normalizeForFetch(it)) }
         if (url == null) {
             _resolve.update { it.copy(error = "Geçerli bir bağlantı bulunamadı") }
             return
