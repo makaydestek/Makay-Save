@@ -45,7 +45,10 @@ object MediaExtractorJs {
           try {
             url = clean(url);
             if (url.indexOf('http') !== 0) return;
-            if (/avatar|emoji|rsrc\.php|static\.cdninstagram|\/logo|logo\.|icon\.|favicon|apple-touch|2885-19|s150x150|150x150|s320x320|320x320/i.test(url)) return;
+            if (/avatar|emoji|rsrc\.php|static\.cdninstagram|\/static\/|\/logo|logo\.|logo_|icon\.|icon_|favicon|apple-touch|splash|splash-screen|\.svg|\.css|sprite|placeholder|interstitial|blank\.gif|2885-19|\/t\d+\.\d+(?:\.\d+)?-19\/|s150x150|150x150|s320x320|320x320|s50x50|50x50|64x64|110x110|240x240/i.test(url)) return;
+            // Instagram uygulama assetleri (logo vb.) scontent.cdninstagram.com/v/t39. yolundadir.
+            // Facebook fotograflari da t39. kullanir ama fbcdn.net hostundadir; yalnizca IG CDN elenir.
+            if (/cdninstagram\.com/i.test(url) && /\/t39\./i.test(url)) return;
             if (seenMedia[url]) return;
             seenMedia[url] = type || 'photo';
             out.media.push({ url: url, type: type || 'photo' });
@@ -68,7 +71,8 @@ object MediaExtractorJs {
           return /\.mp4|\.webm|\.mov|playable_url|video_url|mime_type=video|video\.twimg|googlevideo|videoplayback/i.test(u || '');
         }
         function isImageUrl(u) {
-          if (/2885-19|rsrc\.php|static\.cdninstagram|s150x150|150x150|s320x320|320x320/i.test(u || '')) return false;
+          if (/2885-19|rsrc\.php|static\.cdninstagram|\/static\/|s150x150|150x150|s320x320|320x320|\.svg|sprite|placeholder|interstitial/i.test(u || '')) return false;
+          if (/cdninstagram\.com/i.test(u || '') && /\/t39\./i.test(u || '')) return false;
           return /\.(jpg|jpeg|png|webp|heic)|scontent|cdninstagram|fbcdn|twimg|pinimg|redd|tiktokcdn/i.test(u || '');
         }
 

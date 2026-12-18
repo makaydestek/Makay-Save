@@ -229,7 +229,10 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 result = final,
                 selectedIds = final.items.map { item -> item.id }.toSet(),
                 webviewUrl = null,
-                error = null
+                error = if (final.items.isEmpty()) {
+                    // Toplanan tüm URL'ler logo/ikon asset'i olarak elendiyse sessiz boş sonuç gösterme
+                    "Sayfadan medya toplanamadı. Giriş yaptıysanız sayfanın tamamen yüklenmesini bekleyip tekrar deneyin."
+                } else null
             )
         }
         if (final.items.isNotEmpty()) recordHistory(final)

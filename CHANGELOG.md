@@ -3,6 +3,33 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.9] - 2026-12-18
+
+### Düzeltilen
+- **Kopyalanan Instagram bağlantısından logo indirilmesi**: Sorun tek bir yerde değildi; dört katman
+  birlikte çalışıyordu:
+  - **Junk URL filtresi genişletildi** (`isJunkMediaUrl`): Instagram uygulama asset'lerini (logo, ikon,
+    splash) `scontent.cdninstagram.com` üzerinde `t39.` yol segmentinden de servis ettiği için bu
+    desen artık eleniyor; ayrıca avatar yolları (`t51.*-19`), SVG, emoji, sprite, placeholder ve
+    küçük boyutlu varyantlar (`s50x50`, `64x64`, `110x110`, `240x240`) de filtreye girdi.
+    Facebook fotoğrafları da `t39.*` kullandığı için bu kural **yalnızca Instagram CDN'lerine**
+    uygulanıyor (`fbcdn.net` korunuyor).
+  - **Kabuk sayfadaki `og:image` artık güvenilmez**: Sayfada gerçek gönderi verisi yoksa
+    (`shortcode_media` / `image_versions2` / `video_versions` / Polaris işaretleri) meta etiketleri
+    medya kabul edilmiyor; böylece "logo" bir gönderi gibi görünüp indirilmiyor.
+  - **Gizli tarayıcı JS çıkarıcısı** aynı junk desenleriyle güncellendi (aynı IG/Facebook ayrımıyla).
+  - **İndirme doğrulaması eklendi** (`MediaContentValidator`): Kaydetmeden önce yanıtın
+    `Content-Type` değeri, boyut alt sınırı (logo/ikon ~< 10 KB) ve akışın ilk baytları
+    (magic byte) denetleniyor. Sunucu medya yerine giriş sayfası HTML'i dönerse dosya kaydedilmiyor,
+    "web sayfası döndü" hatası veriliyor.
+
+### Eklenen
+- Gizli tarayıcıda tüm adaylar elendiyse sessiz boş sonuç yerine
+  "Sayfadan medya toplanamadı, giriş sonrası tekrar deneyin" mesajı gösteriliyor.
+- `MediaContentValidatorTest` (içerik/başlık/magic byte doğrulaması) ve genişletilmiş
+  `InstagramLogoFilterTest` (kabuk `og:image`, `t39.*` asset, Facebook regresyonu).
+- Doğrulama hataları deterministiktir: aynı URL 3 kez yeniden denenmez, hata mesajı kullanıcıya gösterilir.
+
 ## [1.0.8] - 2026-12-18
 
 ### Düzeltilen

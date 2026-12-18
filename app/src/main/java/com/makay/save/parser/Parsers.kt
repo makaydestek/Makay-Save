@@ -17,20 +17,43 @@ import org.jsoup.Jsoup
 /**
  * Instagram'ın giriş gerektiren kabuk sayfalarında dönen statik logo / ikon / profil avatarı gibi
  * medya olmayan URL'leri ayıklar. Bunlar "12 medya" gibi görünüp indirilince Instagram logosu çıkar.
+ *
+ * Önemli: Instagram uygulama asset'lerini (logo, ikon, splash) `scontent.cdninstagram.com` üzerinde
+ * `t39.` ile başlayan yol segmentinden de servis eder; host başına bakmak yetmez, yol deseni de
+ * elenmelidir.
  */
+internal val avatarAssetPathRegex = Regex("""/t\d+\.\d+(?:\.\d+)?-19/""")
+
 internal fun isJunkMediaUrl(url: String): Boolean {
     val u = url.lowercase()
+    // Instagram uygulama asset'leri (logo, ikon, splash) scontent.cdninstagram.com/v/t39.*/ yolundan
+    // servis edilir. DİKKAT: Facebook fotoğrafları da t39.* kullanır ama fbcdn.net host'undadır;
+    // bu yüzden t39 kuralı yalnızca Instagram CDN'lerine uygulanır.
+    val isInstagramCdn = u.contains("cdninstagram.com") || u.contains("cdninstagram")
     return u.contains("rsrc.php") ||
         u.contains("static.cdninstagram.com") ||
         u.contains("/static/") ||
         u.contains(".ico") ||
         u.contains(".css") ||
+        u.contains(".svg") ||       // vektör ikon/logo — gönderi medyası değildir
         u.contains("apple-touch-icon") ||
         u.contains("favicon") ||
         u.contains("splash-screen") ||
-        u.contains("2885-19") ||     // Instagram profil fotoğrafı asset yolu
+        u.contains("2885-19") ||     // Instagram profil fotoğrafı asset yolu (eski sabit desen)
+        avatarAssetPathRegex.containsMatchIn(u) ||  // t51.*-19, t39.*-19 ... tüm avatar yolları
+        (isInstagramCdn && u.contains("t39.")) ||   // scontent üzerinden servis edilen IG uygulama asset'leri (logo vb.)
         u.contains("s150x150") || u.contains("150x150") ||
         u.contains("s320x320") || u.contains("320x320") ||
+        u.contains("s50x50") || u.contains("50x50") ||
+        u.contains("64x64") || u.contains("110x110") || u.contains("240x240") ||
+        u.contains("/emoji/") || u.contains("sprite") ||
+        u.contains("placeholder") || u.contains("interstitial") ||
+        u.contains("blank.gif") ||
+        // CDN dosya adlarında geçen asset kelimeleri (ör. ".../logo_n.png", "..._icon.webp")
+        u.contains("logo_") || u.contains("_logo") ||
+        u.contains("icon_") || u.contains("_icon") ||
+        u.contains("avatar_") || u.contains("_avatar") ||
+        u.contains("splash") || u.contains("emoji") ||
         u.contains("/logo") || u.contains("logo.")
 }
 
@@ -181,6 +204,14 @@ internal object InstagramParser {
     }
 
     private fun extractFromMeta(html: String, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
+        // Kabuk (giriş duvarı) sayfalarında og:image/og:video güvenilmez: Instagram bu alanlara
+        // logo, yer tutucu ya da avatar koyabilir. Yalnızca sayfada gerçek gönderi verisi
+        // (gömülü JSON işaretleyicileri) varsa meta etiketleri medya kaynağı olarak kabul edilir.
+        val lower = html.lowercase()
+        val hasRealPostData = lower.contains("shortcode_media") || lower.contains("image_versions2") ||
+            lower.contains("video_versions") || lower.contains("\"postpage\"") ||
+            lower.contains("xigpolaris") || lower.contains("polaris_post")
+        if (!hasRealPostData && out.isEmpty()) return
         val doc = runCatching { Jsoup.parse(html) }.getOrNull() ?: return
         val metas = doc.select("meta[property], meta[name]")
         val title = doc.selectFirst("meta[property=og:title]")?.attr("content")

@@ -193,6 +193,12 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                     done = true
                 } catch (ce: CancellationException) {
                     throw ce
+                } catch (ve: MediaValidationException) {
+                    // Deterministik doğrulama hatası: aynı URL'yi tekrar denemek sonucu değiştirmez
+                    lastError = ve.message ?: "İçerik doğrulaması başarısız"
+                    SoftErrorLogger.warn(TAG, "İçerik doğrulama hatası ${record.url.take(80)}", ve)
+                    done = false
+                    break
                 } catch (e: Exception) {
                     lastError = e.message ?: e.javaClass.simpleName
                     SoftErrorLogger.warn(TAG, "İndirme hatası (deneme $attempt) ${record.url.take(80)}", e)
@@ -248,19 +254,43 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             if (DownloadRetryPolicy.isAuthRecoverable(code)) {
                 val retry = runCatching { Http.authedClient.newCall(request).execute() }.getOrNull()
                 if (retry != null && retry.isSuccessful) {
-                    return wrapStream(retry, onProgress)
+                    return wrapStream(retry, record, onProgress)
                 }
                 retry?.close()
             }
             throw IllegalStateException("HTTP $code: medya sunucusu isteği reddetti")
         }
-        return wrapStream(response, onProgress)
+        return wrapStream(response, record, onProgress)
+    }
+
+    /**
+     * Yanıtı kaydetmeden önce doğrular (Content-Type, boyut alt sınırı, magic byte).
+     * Logo/ikon asset'i veya giriş sayfası HTML'i "medya" sanılıp kaydedilmesin.
+     */
+    private fun validateResponse(response: okhttp3.Response, record: DownloadRecord) {
+        val contentType = response.header("Content-Type")
+        val contentLength = response.body?.contentLength() ?: -1L
+        try {
+            MediaContentValidator.validateHeaders(contentType, contentLength, record.type).let {
+                if (!it.ok) throw MediaValidationException(it.reason!!)
+            }
+            // İlk baytları akışı tüketmeden oku (peekBody kopyadan okur)
+            val head = runCatching { response.peekBody(64L).bytes() }.getOrNull()
+            MediaContentValidator.validateMagicBytes(head, record.type).let {
+                if (!it.ok) throw MediaValidationException(it.reason!!)
+            }
+        } catch (e: Exception) {
+            runCatching { response.close() }
+            throw e
+        }
     }
 
     private fun wrapStream(
         response: okhttp3.Response,
+        record: DownloadRecord,
         onProgress: (Long, Long) -> Unit
     ): InputStream {
+        validateResponse(response, record)
         val body = response.body ?: throw IllegalStateException("Boş yanıt gövdesi")
         val total = body.contentLength()
         val source = body.byteStream()
