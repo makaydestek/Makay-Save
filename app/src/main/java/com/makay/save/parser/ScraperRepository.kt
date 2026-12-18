@@ -78,6 +78,7 @@ class ScraperRepository {
         val added = mutableListOf<MediaItem>()
         collected.urls.forEachIndexed { idx, rawUrl ->
             if (rawUrl in existing) return@forEachIndexed
+            if (isJunkMediaUrl(rawUrl)) return@forEachIndexed
             val type = guessType(rawUrl) ?: return@forEachIndexed
             val qualityUrl = applyQuality(rawUrl, quality)
             added.add(
@@ -183,7 +184,7 @@ class ScraperRepository {
     private fun resolveInstagram(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, mobile = false, platformId = "instagram")
             ?: return failure(link, platformId = "instagram")
-        val items = InstagramParser.parse(html, link, quality)
+        val items = InstagramParser.parse(html, link, quality).filter { !isJunkMediaUrl(it.url) }
         if (items.isEmpty()) return failure(link, platformId = "instagram", html = html)
         return MediaExtractionResult(
             sourceUrl = link.url,

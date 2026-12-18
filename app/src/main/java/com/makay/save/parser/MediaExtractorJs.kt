@@ -45,7 +45,7 @@ object MediaExtractorJs {
           try {
             url = clean(url);
             if (url.indexOf('http') !== 0) return;
-            if (/avatar|emoji|rsrc\.php|\/logo|icon\.|favicon/i.test(url)) return;
+            if (/avatar|emoji|rsrc\.php|static\.cdninstagram|\/logo|logo\.|icon\.|favicon|apple-touch|2885-19|s150x150|150x150|s320x320|320x320/i.test(url)) return;
             if (seenMedia[url]) return;
             seenMedia[url] = type || 'photo';
             out.media.push({ url: url, type: type || 'photo' });
@@ -68,6 +68,7 @@ object MediaExtractorJs {
           return /\.mp4|\.webm|\.mov|playable_url|video_url|mime_type=video|video\.twimg|googlevideo|videoplayback/i.test(u || '');
         }
         function isImageUrl(u) {
+          if (/2885-19|rsrc\.php|static\.cdninstagram|s150x150|150x150|s320x320|320x320/i.test(u || '')) return false;
           return /\.(jpg|jpeg|png|webp|heic)|scontent|cdninstagram|fbcdn|twimg|pinimg|redd|tiktokcdn/i.test(u || '');
         }
 
@@ -97,6 +98,9 @@ object MediaExtractorJs {
             var img = imgs[j];
             var s = img.currentSrc || img.src || '';
             if (!s) continue;
+            // Küçük render edilen görseller avatar/ikon olabilir; gönderi medyası genelde >= 200px
+            var nw = img.naturalWidth || 0;
+            if (nw > 0 && nw < 200) continue;
             addMedia(s, 'photo');
             var srcset = img.srcset || '';
             if (srcset) {

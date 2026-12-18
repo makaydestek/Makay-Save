@@ -3,6 +3,18 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.8] - 2026-12-18
+
+### Düzeltilen
+- **Instagram logosu inen "medya" sorunu**: Girişsiz Instagram istekleri yalnızca statik kabuk
+  (`static.cdninstagram.com/rsrc.php/...` logo/ikon, `t51.2885-19` profil avatarı, `s150x150` küçük
+  görseller) döndürüyordu; `InstagramParser` artık bunları `isJunkMediaUrl` ile eler, `extractFromInlineRegex`
+  yalnızca gerçek `scontent` içerik URL'lerini alır, `ExtractionDiagnostics` bu kabuğu `LOGIN_REQUIRED` sayar.
+- **Kopyalanan bağlantıların resimleri inmiyordu**: hızlı yol medya bulamayınca uygulama otomatik olarak
+  (oturum varsa) gizli tarayıcıda sayfayı açıp gerçek gönderi medyasını toplar; oturum yoksa önce giriş
+  ekranını açar, giriş sonrası bağlantıyı yeniden çözer. Gizli tarayıcı JS çıkarıcısı da logo/avatar/statik
+  asset'leri filtreler, sayfa geç yüklenirse birkaç kez yeniden dener.
+
 ## [1.0.7] - 2026-12-18
 
 ### Düzeltilen

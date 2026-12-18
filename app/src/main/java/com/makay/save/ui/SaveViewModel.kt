@@ -115,6 +115,11 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         _resolve.update { it.copy(filterType = type) }
     }
 
+    /** Otomatik gizli tarayıcı açılışı tetiklendikten sonra tekrar tetiklenmemesi için temizlenir. */
+    fun consumeWebviewUrl() {
+        _resolve.update { it.copy(webviewUrl = null) }
+    }
+
     /** Kullanıcı girdisini normalleştirip çözer. */
     fun analyze(rawInput: String = _resolve.value.inputUrl) {
         // Sondaki "==" / takip parametreleri temizlenir; link platforma göre normalize edilir

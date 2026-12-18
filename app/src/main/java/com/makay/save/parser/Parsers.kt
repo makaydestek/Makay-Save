@@ -13,6 +13,27 @@ import org.jsoup.Jsoup
  * Platforma özel ayrıştırıcılar.
  * Her ayrıştırıcı hem gömülü JSON (script) hem de meta etiketleri / DOM üzerinden medya çeker.
  */
+
+/**
+ * Instagram'ın giriş gerektiren kabuk sayfalarında dönen statik logo / ikon / profil avatarı gibi
+ * medya olmayan URL'leri ayıklar. Bunlar "12 medya" gibi görünüp indirilince Instagram logosu çıkar.
+ */
+internal fun isJunkMediaUrl(url: String): Boolean {
+    val u = url.lowercase()
+    return u.contains("rsrc.php") ||
+        u.contains("static.cdninstagram.com") ||
+        u.contains("/static/") ||
+        u.contains(".ico") ||
+        u.contains(".css") ||
+        u.contains("apple-touch-icon") ||
+        u.contains("favicon") ||
+        u.contains("splash-screen") ||
+        u.contains("2885-19") ||     // Instagram profil fotoğrafı asset yolu
+        u.contains("s150x150") || u.contains("150x150") ||
+        u.contains("s320x320") || u.contains("320x320") ||
+        u.contains("/logo") || u.contains("logo.")
+}
+
 internal object InstagramParser {
 
     fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
@@ -93,7 +114,7 @@ internal object InstagramParser {
                     }
                 }
             }
-            if (bestUrl != null) {
+            if (bestUrl != null && !isJunkMediaUrl(bestUrl)) {
                 out.add(
                     MediaItem(
                         id = "${SocialPlatform.INSTAGRAM.id}_${bestUrl.hashCode()}",
@@ -122,18 +143,20 @@ internal object InstagramParser {
                     val u = JsonWalker.firstString(c, listOf("url"))
                     val w = JsonWalker.firstInt(c, listOf("width")) ?: 0
                     val h = JsonWalker.firstInt(c, listOf("height"))
-                    if (u != null) {
+                    if (u != null && !isJunkMediaUrl(u) && (w == 0 || w >= 300)) {
                         candidates.add(MediaVariant(url = u, width = w, height = h, type = MediaType.PHOTO, quality = "${w}px"))
                         if (w >= bestWidth) { bestWidth = w; bestUrl = u }
                     }
                 }
             }
-            val displayUrl = JsonWalker.firstString(node, listOf("display_url"))
+            val displayUrl = JsonWalker.firstString(node, listOf("display_url"))?.takeIf { !isJunkMediaUrl(it) }
             if (displayUrl != null && bestUrl == null) bestUrl = displayUrl
-            if (bestUrl != null) {
+            // Profil avatarı / logo (küçük veya 2885-19 asset yolu) medya olarak alınmaz
+            val photoIsUsable = bestUrl != null && !isJunkMediaUrl(bestUrl) && (bestWidth == 0 || bestWidth >= 300)
+            if (photoIsUsable) {
                 out.add(
                     MediaItem(
-                        id = "${SocialPlatform.INSTAGRAM.id}_${bestUrl.hashCode()}",
+                        id = "${SocialPlatform.INSTAGRAM.id}_${bestUrl!!.hashCode()}",
                         platform = SocialPlatform.INSTAGRAM,
                         type = MediaType.PHOTO,
                         url = ParserHelpers.applyQuality(bestUrl, quality),
@@ -171,7 +194,9 @@ internal object InstagramParser {
         }
         val desc = metaContent("og:description", "twitter:description")
         val video = metaContent("og:video", "og:video:url", "og:video:secure_url", "twitter:player:stream")
+            ?.takeIf { !isJunkMediaUrl(it) }
         val image = metaContent("og:image", "og:image:url", "twitter:image")
+            ?.takeIf { !isJunkMediaUrl(it) }
         if (video != null && video.startsWith("http")) {
             out.add(
                 MediaItem(
@@ -206,9 +231,12 @@ internal object InstagramParser {
     /** Sayfada gömülü JSON olmasa bile CDN URL'lerini yakala (küçük başarı şansı). */
     private fun extractFromInlineRegex(html: String, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
         if (out.isNotEmpty()) return
-        val urls = Regex("\"https:[^\"]*(?:scontent|cdninstagram)[^\"]*\"")
+        // Yalnızca gerçek gönderi içeriği barındıran CDN (scontent) URL'lerini yakala;
+        // static.cdninstagram.com/rsrc.php gibi logo/ikon/kabuk asset'leri dışarıda kalır.
+        val urls = Regex("\"https:[^\"]*scontent[^\"]*\"")
             .findAll(html).map { it.value.trim('"').replace("\\/", "/").replace("\\u0026", "&") }
-            .filter { !it.contains("150x150") && !it.contains("s150x150") }
+            .filter { !isJunkMediaUrl(it) }
+            .filter { it.contains("/v/") || it.contains(".mp4") || it.contains(".jpg") || it.contains(".webp") }
             .distinct().take(12).toList()
         urls.forEachIndexed { idx, u ->
             val type = if (u.contains(".mp4")) MediaType.VIDEO else MediaType.PHOTO

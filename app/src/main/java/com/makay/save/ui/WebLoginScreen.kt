@@ -250,10 +250,12 @@ fun WebBrowseScreen(
     }
 
     val jsExtractor = remember { MediaExtractorJs.SCRIPT }
+    val MAX_COLLECT_RETRIES = 3
 
-    fun collect(webView: WebView) {
+    fun collect(webView: WebView, attempt: Int = 0) {
         jsRuns++
         webView.evaluateJavascript(jsExtractor) { raw ->
+            if (webView !== webViewRef) return@evaluateJavascript
             val decoded = decodeJsResult(raw)
             if (decoded == null) {
                 SoftErrorLogger.warn("WebBrowse", "JS sonucu çözülemedi: ${raw?.take(120)}")
@@ -298,6 +300,11 @@ fun WebBrowseScreen(
                 onMediaFound(pageUrl, mediaUrls, caption, username)
             } else if (postUrls.isNotEmpty()) {
                 onPostsFound(pageUrl, username, postUrls, hasMore)
+            } else if (attempt < MAX_COLLECT_RETRIES) {
+                // Sayfa (ör. Instagram gönderisi) geç yüklenebilir: birkaç kez daha dene
+                webView.postDelayed({
+                    if (webView === webViewRef) collect(webView, attempt + 1)
+                }, 2000)
             } else {
                 onEmpty(pageUrl)
             }

@@ -76,6 +76,14 @@ object ExtractionDiagnostics {
         val lower = html.lowercase()
         if (looksLikeBotCheck(html)) return ExtractionProblem.BOT_CHECK
         if (platformId == "instagram") {
+            // Instagram girişsiz istekte yalnızca statik kabuk (rsrc.php / splash-screen / JS) döndürür;
+            // gerçek gönderi verisi (shortcode_media, image_versions2, PostPage) yoksa oturum gerekir.
+            val hasPostData = lower.contains("shortcode_media") || lower.contains("image_versions2") ||
+                lower.contains("video_versions") || lower.contains("\"postpage\"") || lower.contains("xigpolaris")
+            if (!hasPostData && (lower.contains("rsrc.php") || lower.contains("splash-screen") ||
+                    lower.contains("static.cdninstagram.com"))) {
+                return ExtractionProblem.LOGIN_REQUIRED
+            }
             if (lower.contains("\"is_private\":true") || lower.contains("this account is private") ||
                 lower.contains("bu hesap gizli")) return ExtractionProblem.PRIVATE_ACCOUNT
             if (lower.contains("loginform") || lower.contains("accounts/login") ||

@@ -164,18 +164,36 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                     }
                 )
 
-                is AppScreen.LinkResult -> LinkResultScreen(
-                    vm = vm,
-                    onBack = { nav.pop() },
-                    onOpenWebBrowse = { url ->
-                        val platformId = resolveState.result?.platform?.id
-                            ?: com.makay.save.util.LinkUtils.parseLink(url).platform.id
-                        nav.navigate(AppScreen.WebBrowse(url, platformId))
-                    },
-                    onOpenAccounts = { nav.navigate(AppScreen.Accounts) },
-                    onOpenViewer = { itemId -> nav.navigate(AppScreen.MediaViewer(itemId)) },
-                    onScanProfile = { url, platformId -> nav.navigate(AppScreen.ProfileScan(url, platformId)) }
-                )
+                is AppScreen.LinkResult -> {
+                    // Hızlı yol medya bulamadıysa (Instagram'da giriş duvarı / logo-only kabuk):
+                    // oturum varsa doğrudan gizli tarayıcıda gerçek medyayı topla, oturum yoksa önce giriş ekranı aç.
+                    LaunchedEffect(resolveState.webviewUrl, current) {
+                        val target = resolveState.webviewUrl ?: return@LaunchedEffect
+                        if (current !is AppScreen.LinkResult) return@LaunchedEffect
+                        val link = com.makay.save.util.LinkUtils.parseLink(target)
+                        val platform = resolveState.result?.platform?.takeIf { !it.isGeneric } ?: link.platform
+                        vm.consumeWebviewUrl()
+                        if (platform.isGeneric) return@LaunchedEffect
+                        val linked = vm.sessions.value[platform.id] == true
+                        if (linked) {
+                            nav.navigate(AppScreen.WebBrowse(target, platform.id))
+                        } else {
+                            nav.navigate(AppScreen.WebLogin(platform.id, nextUrl = target))
+                        }
+                    }
+                    LinkResultScreen(
+                        vm = vm,
+                        onBack = { nav.pop() },
+                        onOpenWebBrowse = { url ->
+                            val platformId = resolveState.result?.platform?.id
+                                ?: com.makay.save.util.LinkUtils.parseLink(url).platform.id
+                            nav.navigate(AppScreen.WebBrowse(url, platformId))
+                        },
+                        onOpenAccounts = { nav.navigate(AppScreen.Accounts) },
+                        onOpenViewer = { itemId -> nav.navigate(AppScreen.MediaViewer(itemId)) },
+                        onScanProfile = { url, platformId -> nav.navigate(AppScreen.ProfileScan(url, platformId)) }
+                    )
+                }
 
                 is AppScreen.ProfileScan -> ProfileScanScreen(
                     url = current.url,
@@ -239,6 +257,7 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                     onBack = { nav.pop() },
                     onLoggedIn = { platformId, username ->
                         vm.onWebLoginFinished(platformId, username)
+                        val nextUrl = current.nextUrl
                         nav.pop()
                         val platform = com.makay.save.data.model.SocialPlatform.fromId(platformId)
                         val linked = vm.sessions.value[platformId] == true
@@ -246,6 +265,10 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                             AppNotice.show("${platform.displayName} hesabı bağlandı")
                         } else {
                             AppNotice.show("${platform.displayName} oturumu bulunamadı — girişin tamamlandığından emin olun")
+                        }
+                        // giriş bir bağlantıyı çözmek için açıldıysa: oturumla tekrar çöz (gerekirse WebBrowse)
+                        if (!nextUrl.isNullOrBlank()) {
+                            vm.analyze(nextUrl)
                         }
                     },
                     onGuestBrowse = { url ->
