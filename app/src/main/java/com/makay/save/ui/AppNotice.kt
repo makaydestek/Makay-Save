@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 
-/** Uygulama iÃ§i kÄ±sa iÅŸlem geri bildirimleri (snackbar benzeri). */
+/** Uygulama içi kısa işlem geri bildirimleri (snackbar benzeri). */
 internal object AppNotice {
     private data class Notice(val message: String, val isError: Boolean)
     private val messages = MutableSharedFlow<Notice>(extraBufferCapacity = 16)
@@ -46,8 +46,8 @@ internal object AppNotice {
         if (normalized.isNotEmpty()) {
             val lower = normalized.lowercase()
             val isError = listOf(
-                "baÅŸarÄ±sÄ±z", "aÃ§Ä±lamadÄ±", "baÅŸlatÄ±lamadÄ±", "silinemedi", "hata", "geÃ§ersiz",
-                "bulunamadÄ±", "yapÄ±lamadÄ±", "failed", "invalid", "could not"
+                "başarısız", "açılamadı", "başlatılamadı", "silinemedi", "hata", "geçersiz",
+                "bulunamadı", "yapılamadı", "failed", "invalid", "could not"
             ).any(lower::contains)
             messages.tryEmit(Notice(normalized, isError))
         }

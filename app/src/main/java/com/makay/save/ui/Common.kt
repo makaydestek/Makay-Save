@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Ortak kÃ¼Ã§Ã¼k arayÃ¼z bileÅŸenleri. */
+/** Ortak küçük arayüz bileşenleri. */
 
 @Composable
 fun SectionHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
@@ -204,7 +204,7 @@ fun EmptyState(
     }
 }
 
-/** Gradyan baÅŸlÄ±k ÅŸeridi (profil/detay Ã¼stÃ¼). */
+/** Gradyan başlık şeridi (profil/detay üstü). */
 @Composable
 fun GradientBanner(
     title: String,
@@ -236,7 +236,7 @@ fun GradientBanner(
     }
 }
 
-/** Ayar satÄ±rÄ±: baÅŸlÄ±k + aÃ§Ä±klama + kontrol. */
+/** Ayar satırı: başlık + açıklama + kontrol. */
 @Composable
 fun SettingRow(
     title: String,

@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +43,7 @@ import com.makay.save.net.Http
 import com.makay.save.util.FormatUtils
 import java.util.Locale
 
-/** GeÃ§miÅŸ ekranÄ±: Ã§Ã¶zÃ¼len baÄŸlantÄ±lar, arama ve tekrar aÃ§ma. */
+/** Geçmiş ekranı: çözülen bağlantılar, arama ve tekrar açma. */
 @Composable
 fun HistoryScreen(
     vm: SaveViewModel,
@@ -65,7 +65,7 @@ fun HistoryScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = "GeÃ§miÅŸ",
+            title = "Geçmiş",
             onBack = onBack,
             actions = {
                 if (history.isNotEmpty()) {
@@ -79,7 +79,7 @@ fun HistoryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            placeholder = { Text("BaÄŸlantÄ±, aÃ§Ä±klama veya kullanÄ±cÄ± adÄ± araâ€¦") },
+            placeholder = { Text("Bağlantı, açıklama veya kullanıcı adı araâ€¦") },
             leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp)
@@ -88,8 +88,8 @@ fun HistoryScreen(
         if (filtered.isEmpty()) {
             EmptyState(
                 icon = AppIcons.History,
-                title = if (history.isEmpty()) "GeÃ§miÅŸ boÅŸ" else "EÅŸleÅŸen baÄŸlantÄ± yok",
-                subtitle = if (history.isEmpty()) "Ã‡Ã¶zdÃ¼ÄŸÃ¼nÃ¼z baÄŸlantÄ±lar burada saklanÄ±r." else null
+                title = if (history.isEmpty()) "Geçmiş boş" else "Eşleşen bağlantı yok",
+                subtitle = if (history.isEmpty()) "çözdüğünüz bağlantılar burada saklanır." else null
             )
         } else {
             LazyColumn(

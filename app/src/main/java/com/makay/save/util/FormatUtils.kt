@@ -1,4 +1,4 @@
-﻿package com.makay.save.util
+package com.makay.save.util
 
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -26,17 +26,17 @@ object FormatUtils {
     fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String {
         val diff = now - millis
         return when {
-            diff < 60_000L -> "az Ã¶nce"
-            diff < 3_600_000L -> "${diff / 60_000L} dk Ã¶nce"
-            diff < 86_400_000L -> "${diff / 3_600_000L} sa Ã¶nce"
-            diff < 7 * 86_400_000L -> "${diff / 86_400_000L} gÃ¼n Ã¶nce"
+            diff < 60_000L -> "az önce"
+            diff < 3_600_000L -> "${diff / 60_000L} dk önce"
+            diff < 86_400_000L -> "${diff / 3_600_000L} sa önce"
+            diff < 7 * 86_400_000L -> "${diff / 86_400_000L} gün önce"
             else -> dateOnly(millis)
         }
     }
 
     /**
-     * Dosya adÄ± iÃ§in gÃ¼venli hale getirir (uzunluk sÄ±nÄ±rÄ± dahil).
-     * TÃ¼rkÃ§e karakterleri korur; yalnÄ±zca dosya sisteminde yasaklÄ± karakterleri deÄŸiÅŸtirir.
+     * Dosya adı için güvenli hale getirir (uzunluk sınırı dahil).
+     * Türkçe karakterleri korur; yalnızca dosya sisteminde yasaklı karakterleri değiştirir.
      */
     fun sanitizeFileName(name: String, maxLength: Int = 80): String {
         val cleaned = name.replace(Regex("""[\\/:*?"<>|\r\n\t]+"""), "_")
@@ -46,7 +46,7 @@ object FormatUtils {
         return cleaned.take(maxLength).ifBlank { "makay_media" }
     }
 
-    /** "1,2M beÄŸeni" / "842K takipÃ§i" gibi sayÄ±sal metni Long'a Ã§evirir. */
+    /** "1,2M beğeni" / "842K takipçi" gibi sayısal metni Long'a çevirir. */
     fun parseCount(text: String?): Long? {
         val raw = text?.trim()?.lowercase() ?: return null
         val number = Regex("([0-9]+(?:[.,][0-9]+)?)").find(raw)?.groupValues?.getOrNull(1) ?: return null

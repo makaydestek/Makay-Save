@@ -49,7 +49,7 @@ import com.makay.save.data.model.SocialPlatform
 import com.makay.save.net.Http
 import com.makay.save.util.FormatUtils
 
-/** Ä°ndirilenler sekmesi: aktif kuyruk, tamamlananlar, hatalÄ±lar; iptal/tekrar dene/aÃ§. */
+/** İndirilenler sekmesi: aktif kuyruk, tamamlananlar, hatalılar; iptal/tekrar dene/aç. */
 @Composable
 fun DownloadsScreen(vm: SaveViewModel) {
     val records by vm.downloads.collectAsStateWithLifecycle()
@@ -75,7 +75,7 @@ fun DownloadsScreen(vm: SaveViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = "Ä°ndirilenler",
+            title = "İndirilenler",
             actions = {
                 if (doneCount > 0) {
                     SecondaryButton(text = "ZIP", icon = AppIcons.Download, onClick = {
@@ -101,7 +101,7 @@ fun DownloadsScreen(vm: SaveViewModel) {
                 Icon(AppIcons.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("KayÄ±t klasÃ¶rÃ¼", fontWeight = FontWeight.SemiBold)
+                    Text("Kayıt klasörü", fontWeight = FontWeight.SemiBold)
                     Text(
                         "Pictures/${settings.subFolder} Â· Movies/${settings.subFolder} Â· Music/${settings.subFolder}",
                         style = MaterialTheme.typography.bodySmall,
@@ -109,7 +109,7 @@ fun DownloadsScreen(vm: SaveViewModel) {
                         maxLines = 2
                     )
                 }
-                Text("AÃ§", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("Aç", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -127,8 +127,8 @@ fun DownloadsScreen(vm: SaveViewModel) {
         if (recordIdsIsEmpty(filtered)) {
             EmptyState(
                 icon = AppIcons.Download,
-                title = "HenÃ¼z indirilen medya yok",
-                subtitle = "Ana sayfadan bir baÄŸlantÄ± Ã§Ã¶zÃ¼p medya seÃ§in; indirilenler burada listelenir."
+                title = "Henüz indirilen medya yok",
+                subtitle = "Ana sayfadan bir bağlantı çözüp medya seçin; indirilenler burada listelenir."
             )
         } else {
             LazyColumn(
@@ -173,7 +173,7 @@ private fun DownloadRow(
     RoundedCard(contentPadding = PaddingValues(12.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // KÃ¼Ã§Ã¼k Ã¶nizleme (fotoÄŸraf ise)
+                // Küçük önizleme (fotoğraf ise)
                 Box(
                     modifier = Modifier
                         .size(56.dp)
@@ -217,10 +217,10 @@ private fun DownloadRow(
                         Text(platform.emoji, style = MaterialTheme.typography.labelSmall)
                         Text(
                             when {
-                                done -> "TamamlandÄ± Â· ${FormatUtils.bytes(record.sizeBytes)}"
-                                running && record.status == DownloadRecord.STATUS_QUEUED -> "SÄ±rada bekliyorâ€¦"
-                                running -> "Ä°ndiriliyor Â· %$progress"
-                                record.status == DownloadRecord.STATUS_CANCELLED -> "Ä°ptal edildi"
+                                done -> "Tamamlandı Â· ${FormatUtils.bytes(record.sizeBytes)}"
+                                running && record.status == DownloadRecord.STATUS_QUEUED -> "Sırada bekliyorâ€¦"
+                                running -> "İndiriliyor Â· %$progress"
+                                record.status == DownloadRecord.STATUS_CANCELLED -> "İptal edildi"
                                 else -> "Hata: ${record.error?.take(60) ?: "bilinmiyor"}"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -236,8 +236,8 @@ private fun DownloadRow(
                 }
                 // Eylemler
                 when {
-                    running -> IconButtonCompact(AppIcons.Cancel, "Ä°ptal", onCancel, MaterialTheme.colorScheme.error)
-                    done -> IconButtonCompact(AppIcons.CheckCircle, "AÃ§", onOpen, MaterialTheme.colorScheme.secondary)
+                    running -> IconButtonCompact(AppIcons.Cancel, "İptal", onCancel, MaterialTheme.colorScheme.error)
+                    done -> IconButtonCompact(AppIcons.CheckCircle, "Aç", onOpen, MaterialTheme.colorScheme.secondary)
                     else -> {
                         IconButtonCompact(AppIcons.Refresh, "Tekrar dene", onRetry, MaterialTheme.colorScheme.primary)
                         IconButtonCompact(AppIcons.Delete, "Sil", onRemove, MaterialTheme.colorScheme.onSurfaceVariant)
@@ -281,11 +281,11 @@ private fun IconButtonCompact(
     }
 }
 
-/** Ä°ndirilen medyayÄ± sistem gÃ¶rÃ¼ntÃ¼leyicisi ile aÃ§ar. */
+/** İndirilen medyayı sistem görüntüleyicisi ile açar. */
 fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) -> Unit) {
     val path = record.localPath
     if (path.isNullOrBlank()) {
-        logger("Dosya yolu kayÄ±tlÄ± deÄŸil")
+        logger("Dosya yolu kayıtlı değil")
         return
     }
     runCatching {
@@ -296,20 +296,20 @@ fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) ->
             MediaType.AUDIO -> "audio/*"
             MediaType.GIF -> "image/gif"
         }
-        // Eski yollarÄ± doÄŸrudan dosya URI'sine Ã§evirmeyi dene
+        // Eski yolları doğrudan dosya URI'sine çevirmeyi dene
         if (path.startsWith("/")) {
             val file = java.io.File(path)
             if (!file.exists()) {
-                logger("Dosya bulunamadÄ±: $path")
+                logger("Dosya bulunamadı: $path")
                 return
             }
             uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         } else {
-            // MediaStore gÃ¶reli yol: .../MakaySave/ad.ext â†’ gÃ¶rÃ¼ntÃ¼leyiciye iÃ§erik URI'si gerekir.
+            // MediaStore göreli yol: .../MakaySave/ad.ext â†’ görüntüleyiciye içerik URI'si gerekir.
             // Bu durumda MediaStore'dan isimle ara
             val found = findMediaStoreUri(context, file = java.io.File(path).name, type = record.type)
             if (found == null) {
-                logger("Dosya aÃ§Ä±lamadÄ±")
+                logger("Dosya açılamadı")
                 return
             }
             uri = found
@@ -318,11 +318,11 @@ fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) ->
             setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "AÃ§"))
-    }.onFailure { logger("AÃ§Ä±lamadÄ±: ${it.message}") }
+        context.startActivity(Intent.createChooser(intent, "Aç"))
+    }.onFailure { logger("Açılamadı: ${it.message}") }
 }
 
-/** MediaStore koleksiyonunda dosya adÄ±na gÃ¶re iÃ§erik URI'si arar. */
+/** MediaStore koleksiyonunda dosya adına göre içerik URI'si arar. */
 private fun findMediaStoreUri(context: Context, file: String, type: MediaType): Uri? {
     val collection = when (type) {
         MediaType.PHOTO, MediaType.GIF -> android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
@@ -345,7 +345,7 @@ private fun findMediaStoreUri(context: Context, file: String, type: MediaType): 
     }.getOrNull()
 }
 
-/** KayÄ±t klasÃ¶rÃ¼nÃ¼ sistem dosya yÃ¶neticisinde aÃ§ar. */
+/** Kayıt klasörünü sistem dosya yöneticisinde açar. */
 fun openFolder(context: Context, folder: String, logger: (String) -> Unit) {
     runCatching {
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -353,13 +353,13 @@ fun openFolder(context: Context, folder: String, logger: (String) -> Unit) {
             setDataAndType(uri, "resource/folder")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "KlasÃ¶rÃ¼ aÃ§"))
+        context.startActivity(Intent.createChooser(intent, "Klasörü aç"))
     }.onFailure {
-        // Alternatif: Pictures dizinini galeride aÃ§
+        // Alternatif: Pictures dizinini galeride aç
         runCatching {
             val uri = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { e -> logger("KlasÃ¶r aÃ§Ä±lamadÄ±: ${e.message}") }
+        }.onFailure { e -> logger("Klasör açılamadı: ${e.message}") }
     }
 }
 

@@ -49,9 +49,9 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
- * Hesap giriÅŸi (WebView) ekranÄ±.
- * KullanÄ±cÄ± platformun gerÃ§ek giriÅŸ sayfasÄ±nda kendi hesabÄ±na giriÅŸ yapar.
- * GiriÅŸten sonra oturum Ã§erezleri [SessionStore]'a aktarÄ±lÄ±r.
+ * Hesap girişi (WebView) ekranı.
+ * Kullanıcı platformun gerçek giriş sayfasında kendi hesabına giriş yapar.
+ * Girişten sonra oturum çerezleri [SessionStore]'a aktarılır.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -76,7 +76,7 @@ fun WebLoginScreen(
         webView.evaluateJavascript(js) { raw ->
             val decoded = decodeJsResult(raw)
             val title = decoded?.optString("t", "").orEmpty()
-            // og:title genellikle "Instagram" veya "kullanici (@kullanici) â€¢ Instagram photos and videos" biÃ§iminde
+            // og:title genellikle "Instagram" veya "kullanici (@kullanici) â€¢ Instagram photos and videos" biçiminde
             val uname = Regex("""\(@([A-Za-z0-9._]+)\)""").find(title)?.groupValues?.getOrNull(1)
                 ?: decoded?.optString("u", "")?.takeIf { it.isNotBlank() }
             callback(uname)
@@ -105,7 +105,7 @@ fun WebLoginScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "Kendi hesabÄ±nÄ±zla giriÅŸ yapÄ±n",
+                        "Kendi hesabınızla giriş yapın",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -149,7 +149,7 @@ fun WebLoginScreen(
 
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     loading = false
-                                    // Oturum Ã§erezlerini kalÄ±cÄ± hale getir (Ã§Ä±kÄ±ÅŸ yapÄ±lmadÄ±ysa)
+                                    // Oturum çerezlerini kalıcı hale getir (çıkış yapılmadıysa)
                                     runCatching { CookieManager.getInstance().flush() }
                                 }
 
@@ -182,7 +182,7 @@ fun WebLoginScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    "GiriÅŸ sonrasÄ± â€œHazÄ±rÄ±mâ€a dokunun. Åifreniz uygulamada saklanmaz; oturum Ã§erezleri cihazda ÅŸifreli tutulur.",
+                    "Giriş sonrası â€œHazırımâ€a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -202,10 +202,10 @@ fun WebLoginScreen(
                 ) {
                     Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("HazÄ±rÄ±m, hesabÄ±m baÄŸlandÄ±", fontWeight = FontWeight.SemiBold)
+                    Text("Hazırım, hesabım bağlandı", fontWeight = FontWeight.SemiBold)
                 }
                 SecondaryButton(
-                    text = "GiriÅŸ gerektirmeyen baÄŸlantÄ±yÄ± gizli tarayÄ±cÄ±da aÃ§",
+                    text = "Giriş gerektirmeyen bağlantıyı gizli tarayıcıda aç",
                     onClick = { onGuestBrowse(platform.webOrigin.ifEmpty { "https://www.instagram.com" }) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -215,9 +215,9 @@ fun WebLoginScreen(
 }
 
 /**
- * Gizli tarayÄ±cÄ±: kullanÄ±cÄ± giriÅŸ yapabilir ya da herkese aÃ§Ä±k sayfada gezinebilir.
- * Sayfa yÃ¼klendiÄŸinde JS Ã§Ä±karÄ±cÄ± medya URL'lerini, gÃ¶nderi baÄŸlantÄ±larÄ±nÄ± ve sonsuz kaydÄ±rma
- * sonuÃ§larÄ±nÄ± toplar.
+ * Gizli tarayıcı: kullanıcı giriş yapabilir ya da herkese açık sayfada gezinebilir.
+ * Sayfa yüklendiğinde JS çıkarıcı medya URL'lerini, gönderi bağlantılarını ve sonsuz kaydırma
+ * sonuçlarını toplar.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -251,7 +251,7 @@ fun WebBrowseScreen(
         webView.evaluateJavascript(jsExtractor) { raw ->
             val decoded = decodeJsResult(raw)
             if (decoded == null) {
-                SoftErrorLogger.warn("WebBrowse", "JS sonucu Ã§Ã¶zÃ¼lemedi: ${raw?.take(120)}")
+                SoftErrorLogger.warn("WebBrowse", "JS sonucu çözülemedi: ${raw?.take(120)}")
                 return@evaluateJavascript
             }
             val pageUrl = decoded.optString("pageUrl", lastPageUrl).ifBlank { lastPageUrl }
@@ -314,14 +314,14 @@ fun WebBrowseScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Gizli TarayÄ±cÄ± â€” ${LinkUtils.parseLink(lastPageUrl).platform.displayName}",
+                        "Gizli Tarayıcı â€” ${LinkUtils.parseLink(lastPageUrl).platform.displayName}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        pageTitle.ifBlank { "Sayfa yÃ¼kleniyorâ€¦" },
+                        pageTitle.ifBlank { "Sayfa yükleniyorâ€¦" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -372,7 +372,7 @@ fun WebBrowseScreen(
                                             com.makay.save.net.WebCookieBridge.syncForUrl(app.sessionStore, url ?: lastPageUrl, platform)
                                         }
                                     }
-                                    // DOM ve aÄŸ istekleri tamamlansÄ±n diye gecikmeli tarama
+                                    // DOM ve ağ istekleri tamamlansın diye gecikmeli tarama
                                     view.postDelayed({ if (view === webViewRef) collect(view) }, 1400)
                                 }
                             }
@@ -396,7 +396,7 @@ fun WebBrowseScreen(
     }
 }
 
-/** evaluateJavascript sonucunu JSONObject'e Ã§evirir (string escape'leri dahil). */
+/** evaluateJavascript sonucunu JSONObject'e çevirir (string escape'leri dahil). */
 private fun decodeJsResult(raw: String?): JSONObject? {
     if (raw.isNullOrBlank() || raw == "null") return null
     return runCatching {

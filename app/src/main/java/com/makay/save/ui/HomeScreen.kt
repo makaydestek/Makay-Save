@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +43,7 @@ import com.makay.save.data.model.SocialPlatform
 import com.makay.save.util.FormatUtils
 import com.makay.save.util.LinkUtils
 
-/** Ana sayfa: baÄŸlantÄ± giriÅŸi, platform kartlarÄ±, son geÃ§miÅŸ. */
+/** Ana sayfa: bağlantı girişi, platform kartları, son geçmiş. */
 @Composable
 fun HomeScreen(
     vm: SaveViewModel,
@@ -63,7 +63,7 @@ fun HomeScreen(
     }
     var clipSuggested by remember { mutableStateOf<String?>(null) }
 
-    // Pano otomatik algÄ±lama: uygulama Ã¶ne geldiÄŸinde baÄŸlantÄ± Ã¶nerir
+    // Pano otomatik algılama: uygulama öne geldiğinde bağlantı önerir
     LaunchedEffect(settings.autoDetectClipboard) {
         if (!settings.autoDetectClipboard) return@LaunchedEffect
         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -83,7 +83,7 @@ fun HomeScreen(
         item {
             GradientBanner(
                 title = "MakaySave",
-                subtitle = "Instagram ve diÄŸer sosyal medya uygulamalarÄ±ndan fotoÄŸraf ve video kaydedin"
+                subtitle = "Instagram ve diğer sosyal medya uygulamalarından fotoğraf ve video kaydedin"
             )
         }
 
@@ -92,7 +92,7 @@ fun HomeScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "BaÄŸlantÄ±yÄ± yapÄ±ÅŸtÄ±r",
+                            "Bağlantıyı yapıştır",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
@@ -110,7 +110,7 @@ fun HomeScreen(
                         value = state.inputUrl,
                         onValueChange = { vm.setInputUrl(it) },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("https://www.instagram.com/p/... veya profil baÄŸlantÄ±sÄ±", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("https://www.instagram.com/p/... veya profil bağlantısı", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         trailingIcon = {
                             if (state.inputUrl.isNotEmpty()) {
                                 IconButton(onClick = { vm.clearInput() }) {
@@ -135,7 +135,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(
-                            text = "YapÄ±ÅŸtÄ±r",
+                            text = "Yapıştır",
                             icon = AppIcons.ContentPaste,
                             onClick = {
                                 val cm = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -150,8 +150,8 @@ fun HomeScreen(
                         Spacer(Modifier.height(6.dp))
                         val sl = LinkUtils.parseLink(suggestion)
                         SurfaceSuggestionRow(
-                            text = "Panoda ${sl.platform.displayName} baÄŸlantÄ±sÄ± var: ${sl.kind.label}",
-                            action = "YapÄ±ÅŸtÄ±r",
+                            text = "Panoda ${sl.platform.displayName} bağlantısı var: ${sl.kind.label}",
+                            action = "Yapıştır",
                             onClick = {
                                 vm.pasteFromClipboard(suggestion)
                                 clipSuggested = null
@@ -160,7 +160,7 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton(
-                        text = if (state.analyzing) "Medya aranÄ±yorâ€¦" else "BaÄŸlantÄ±yÄ± Ã‡Ã¶z",
+                        text = if (state.analyzing) "Medya aranıyorâ€¦" else "Bağlantıyı çöz",
                         icon = if (!state.analyzing) AppIcons.Search else null,
                         loading = state.analyzing,
                         enabled = state.inputUrl.isNotBlank(),
@@ -175,7 +175,7 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(loc("Desteklenen platformlar", "Supported platforms"), "Kendi hesabÄ±nla baÄŸlan, tek dokunuÅŸla kaydet")
+            SectionHeader(loc("Desteklenen platformlar", "Supported platforms"), "Kendi hesabınla bağlan, tek dokunuşla kaydet")
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(SocialPlatform.loginPlatforms) { platform ->
@@ -193,8 +193,8 @@ fun HomeScreen(
         if (history.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeader("Son baÄŸlantÄ±lar", "Tekrar Ã§Ã¶zmek iÃ§in dokun", modifier = Modifier.weight(1f))
-                    SecondaryButton(text = "TÃ¼mÃ¼", icon = AppIcons.History, onClick = onOpenHistory)
+                    SectionHeader("Son bağlantılar", "Tekrar çözmek için dokun", modifier = Modifier.weight(1f))
+                    SecondaryButton(text = "Tümü", icon = AppIcons.History, onClick = onOpenHistory)
                 }
             }
             item {
@@ -221,9 +221,9 @@ fun HomeScreen(
                     Text("ğŸ”", style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Hesap baÄŸla (giriÅŸ gerektiren iÃ§erikler)", fontWeight = FontWeight.SemiBold)
+                        Text("Hesap bağla (giriş gerektiren içerikler)", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Instagram, TikTok, Facebook, X, YouTube ve daha fazlasÄ± â€” giriÅŸi gizli tarayÄ±cÄ±da yap, cihazda gÃ¼venle sakla.",
+                            "Instagram, TikTok, Facebook, X, YouTube ve daha fazlası â€” girişi gizli tarayıcıda yap, cihazda güvenle sakla.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -298,7 +298,7 @@ private fun PlatformQuickCard(platform: SocialPlatform, connected: Boolean, onCl
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            if (connected) "BaÄŸlÄ± âœ“" else "BaÄŸlan",
+            if (connected) "Bağlı âœ“" else "Bağlan",
             style = MaterialTheme.typography.labelSmall,
             color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )

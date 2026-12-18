@@ -42,7 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makay.save.worker.DownloadForegroundService
 import kotlinx.coroutines.launch
 
-/** UygulamanÄ±n kÃ¶k Compose iskeleti: alt sekme Ã§ubuÄŸu + gezinme + bildirim ana makinesi. */
+/** Uygulamanın kök Compose iskeleti: alt sekme çubuğu + gezinme + bildirim ana makinesi. */
 @Composable
 fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsumed: () -> Unit = {}) {
     val nav = remember { AppNavigator(AppScreen.Home) }
@@ -73,7 +73,7 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalIsTvMode provides isTv) {
 
-    // DÄ±ÅŸarÄ±dan gelen paylaÅŸÄ±m / baÄŸlantÄ±
+    // Dışarıdan gelen paylaşım / bağlantı
     LaunchedEffect(initialLink) {
         if (!initialLink.isNullOrBlank() && initialLink != lastLink) {
             lastLink = initialLink
@@ -85,12 +85,12 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
         }
     }
 
-    // Bildirim izni (Android 13+) â€” indirmeler baÅŸladÄ±ÄŸÄ±nda bir kez istenir
+    // Bildirim izni (Android 13+) â€” indirmeler başladığında bir kez istenir
     LaunchedEffect(Unit) {
         ensureNotificationPermission(context)
     }
 
-    // Aktif indirme varsa Ã¶n plan servisini baÅŸlat; yoksa durdur
+    // Aktif indirme varsa ön plan servisini başlat; yoksa durdur
     val active by vm.active.collectAsStateWithLifecycle()
     LaunchedEffect(active.isNotEmpty()) {
         runCatching {
@@ -102,7 +102,7 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
         }
     }
 
-    // Tab deÄŸiÅŸimi: kÃ¶k sekmelerde geri tuÅŸu Ã§Ä±kÄ±ÅŸ deÄŸil, geÃ§miÅŸ pop
+    // Tab değişimi: kök sekmelerde geri tuşu çıkış değil, geçmiş pop
     fun isTab(screen: AppScreen): Boolean =
         screen is AppScreen.Home || screen is AppScreen.Accounts || screen is AppScreen.Downloads || screen is AppScreen.Settings
 
@@ -223,7 +223,7 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                     onLoggedIn = { platformId, username ->
                         vm.onWebLoginFinished(platformId, username)
                         nav.pop()
-                        AppNotice.show("${com.makay.save.data.model.SocialPlatform.fromId(platformId).displayName} hesabÄ± baÄŸlandÄ±")
+                        AppNotice.show("${com.makay.save.data.model.SocialPlatform.fromId(platformId).displayName} hesabı bağlandı")
                     },
                     onGuestBrowse = { url ->
                         nav.replace(AppScreen.WebBrowse(url, current.platformId))
@@ -249,7 +249,7 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                     },
                     onEmpty = { pageUrl ->
                         vm.markWebviewEmpty(pageUrl)
-                        AppNotice.show("Bu sayfada medya bulunamadÄ±. GiriÅŸ yaptÄ±ysanÄ±z sayfayÄ± yenileyip tekrar deneyin.")
+                        AppNotice.show("Bu sayfada medya bulunamadı. Giriş yaptıysanız sayfayı yenileyip tekrar deneyin.")
                     }
                 )
             }
@@ -336,7 +336,7 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     )
 }
 
-/** Android 13+ iÃ§in bildirim izni ister (reddedilirse sorun yok, bildirim sessiz kalÄ±r). */
+/** Android 13+ için bildirim izni ister (reddedilirse sorun yok, bildirim sessiz kalır). */
 private fun ensureNotificationPermission(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

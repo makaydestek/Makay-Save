@@ -1,4 +1,4 @@
-﻿package com.makay.save.ui
+package com.makay.save.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,8 +43,8 @@ import com.makay.save.util.FormatUtils
 import com.makay.save.util.LinkUtils
 
 /**
- * Hesaplar sekmesi: platform baÅŸÄ±na hesap baÄŸlama (gizli WebView giriÅŸi),
- * oturum durumu, oturum temizleme ve baÄŸlantÄ± adresiyle hÄ±zlÄ± profil aÃ§ma.
+ * Hesaplar sekmesi: platform başına hesap bağlama (gizli WebView girişi),
+ * oturum durumu, oturum temizleme ve bağlantı adresiyle hızlı profil açma.
  */
 @Composable
 fun AccountsScreen(
@@ -70,7 +70,7 @@ fun AccountsScreen(
         item {
             SectionHeader(
                 "Hesaplar",
-                "Kendi hesabÄ±nÄ±zla giriÅŸ yapÄ±n; gizli tarayÄ±cÄ± oturumu cihazda ÅŸifreli saklanÄ±r."
+                "Kendi hesabınızla giriş yapın; gizli tarayıcı oturumu cihazda şifreli saklanır."
             )
         }
 
@@ -81,9 +81,9 @@ fun AccountsScreen(
                         Text("ğŸ”—", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("BaÄŸlantÄ± ile profil aÃ§", fontWeight = FontWeight.SemiBold)
+                            Text("Bağlantı ile profil aç", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Herkese aÃ§Ä±k bir profil/gÃ¶nderi baÄŸlantÄ±sÄ±nÄ± gizli tarayÄ±cÄ±da aÃ§, medyayÄ± topla.",
+                                "Herkese açık bir profil/gönderi bağlantısını gizli tarayıcıda aç, medyayı topla.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -101,7 +101,7 @@ fun AccountsScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     PrimaryButton(
-                        text = "Gizli tarayÄ±cÄ±da aÃ§",
+                        text = "Gizli tarayıcıda aç",
                         enabled = profileUrl.isNotBlank(),
                         onClick = {
                             val url = LinkUtils.extractFirstUrl(profileUrl) ?: profileUrl.trim()
@@ -133,18 +133,18 @@ fun AccountsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Oturum gÃ¼venliÄŸi", fontWeight = FontWeight.SemiBold)
+                        Text("Oturum güvenliği", fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "GiriÅŸ bilgileriniz uygulamada saklanmaz. Oturum Ã§erezleri yalnÄ±zca cihazÄ±nÄ±zda, Android Keystore ile ÅŸifrelenmiÅŸ olarak tutulur ve hiÃ§bir sunucuya gÃ¶nderilmez. Ä°stediÄŸiniz an tÃ¼m oturumlarÄ± silebilirsiniz.",
+                        "Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifrelenmiş olarak tutulur ve hiçbir sunucuya gönderilmez. İstediğiniz an tüm oturumları silebilirsiniz.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("OturumlarÄ± sil", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { confirmClearAll = true }) { Text("TÃ¼mÃ¼nÃ¼ Sil") }
+                        Text("Oturumları sil", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { confirmClearAll = true }) { Text("Tümünü Sil") }
                     }
                 }
             }
@@ -156,24 +156,24 @@ fun AccountsScreen(
     confirmDisconnect?.let { platform ->
         AlertDialog(
             onDismissRequest = { confirmDisconnect = null },
-            title = { Text("${platform.displayName} baÄŸlantÄ±sÄ±nÄ± kaldÄ±r?") },
-            text = { Text("Bu hesabÄ±n oturum Ã§erezleri cihazdan silinir. Yeniden baÄŸlanmak iÃ§in tekrar giriÅŸ yapmanÄ±z gerekir.") },
+            title = { Text("${platform.displayName} bağlantısını kaldır?") },
+            text = { Text("Bu hesabın oturum çerezleri cihazdan silinir. Yeniden bağlanmak için tekrar giriş yapmanız gerekir.") },
             confirmButton = {
                 TextButton(onClick = {
                     vm.disconnectAccount(platform.id)
                     confirmDisconnect = null
                     AppNotice.show("${platform.displayName} oturumu silindi")
-                }) { Text("KaldÄ±r", color = MaterialTheme.colorScheme.error) }
+                }) { Text("Kaldır", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text("VazgeÃ§") } }
+            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text("Vazgeç") } }
         )
     }
 
     if (confirmClearAll) {
         AlertDialog(
             onDismissRequest = { confirmClearAll = false },
-            title = { Text("TÃ¼m oturumlar silinsin mi?") },
-            text = { Text("BaÄŸlÄ± tÃ¼m hesaplarÄ±n Ã§erezleri silinir. Bu iÅŸlem geri alÄ±namaz.") },
+            title = { Text("Tüm oturumlar silinsin mi?") },
+            text = { Text("Bağlı tüm hesapların çerezleri silinir. Bu işlem geri alınamaz.") },
             confirmButton = {
                 TextButton(onClick = {
                     vm.clearAllSessions()
@@ -181,7 +181,7 @@ fun AccountsScreen(
                     AppNotice.show("Oturumlar silindi")
                 }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("VazgeÃ§") } }
+            dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("Vazgeç") } }
         )
     }
 }
@@ -213,7 +213,7 @@ private fun PlatformSessionCard(
                         Text(platform.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (connected) "â— BaÄŸlÄ±" else "â—‹ BaÄŸlÄ± deÄŸil",
+                            if (connected) "â— Bağlı" else "â—‹ Bağlı değil",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
@@ -223,14 +223,14 @@ private fun PlatformSessionCard(
                         Text(
                             buildString {
                                 if (!username.isNullOrBlank()) append("@$username Â· ")
-                                if (lastConnected > 0) append("Son: ${FormatUtils.relativeTime(lastConnected)}") else append("Oturum kayÄ±tlÄ±")
+                                if (lastConnected > 0) append("Son: ${FormatUtils.relativeTime(lastConnected)}") else append("Oturum kayıtlı")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Text(
-                            "GiriÅŸ yaparak gizli tarayÄ±cÄ± oturumu aÃ§",
+                            "Giriş yaparak gizli tarayıcı oturumu aç",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -240,14 +240,14 @@ private fun PlatformSessionCard(
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton(
-                    text = if (connected) "Yeniden GiriÅŸ" else "BaÄŸlan",
+                    text = if (connected) "Yeniden Giriş" else "Bağlan",
                     icon = AppIcons.Lock,
                     onClick = onConnect,
                     modifier = Modifier.weight(1f)
                 )
                 SecondaryButton(text = loc("Profil", "Profile"), onClick = onBrowseProfile)
                 if (connected) {
-                    SecondaryButton(text = "KaldÄ±r", icon = AppIcons.Delete, onClick = onDisconnect)
+                    SecondaryButton(text = "Kaldır", icon = AppIcons.Delete, onClick = onDisconnect)
                 }
             }
         }
