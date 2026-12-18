@@ -380,7 +380,10 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         val map = mutableMapOf<String, Boolean>()
         val meta = mutableMapOf<String, String>()
         SocialPlatform.loginPlatforms.forEach { p ->
-            map[p.id] = sessionStore.hasSession(p.id)
+            // Bağlı sayılmak için ya OkHttp çerez kavanozu ya da WebView'de etkin oturum gerekir.
+            val hasJar = sessionStore.hasSession(p.id)
+            val hasWeb = com.makay.save.net.WebCookieBridge.hasWebSession(p)
+            map[p.id] = hasJar || hasWeb
             val user = sessionStore.username(p.id)
             if (user.isNotBlank()) meta[p.id] = user
         }
@@ -391,21 +394,30 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
     /** WebView girişinden sonra çağrılır; çerezleri kalıcı hale getirir. */
     fun onWebLoginFinished(platformId: String, username: String? = null) {
         val platform = SocialPlatform.fromId(platformId)
-        // WebView çerezlerini OkHttp kavanozuna aktar (HTTP ayrıştırma + indirme motoru kullanabilsin)
-        runCatching { com.makay.save.net.WebCookieBridge.syncWebViewToStore(sessionStore, platform) }
-        sessionStore.persist(platformId)
+        // 1) WebView çerezlerini OkHttp kavanozuna aktar (HTTP ayrıştırma + indirme motoru kullanabilsin)
+        val imported = runCatching { com.makay.save.net.WebCookieBridge.syncWebViewToStore(sessionStore, platform) }.getOrDefault(0)
+        // 2) Kavanoza çerez geldiyse diske yaz; gelmediyse boş kavanoz yazma (bağlı göstergesi yanlış olmasın)
+        if (imported > 0) sessionStore.persist(platformId)
+        // 3) WebView oturumu sürüyor mu? (bazı cihazlarda çerezler kavanoza kopyalanamayabilir)
+        val hasWeb = com.makay.save.net.WebCookieBridge.hasWebSession(platform)
+        val linked = imported > 0 || hasWeb
         if (!username.isNullOrBlank()) sessionStore.setUsername(platformId, username)
         refreshSessions()
-        _resolve.update { it.copy(infoMessage = "${platform.displayName} hesabı bağlandı") }
+        val msg = if (linked) "${platform.displayName} hesabı bağlandı" else "${platform.displayName} oturumu bulunamadı — girişi tamamladıktan sonra 'Hazırım'a dokunun"
+        _resolve.update { it.copy(infoMessage = msg) }
     }
 
     fun disconnectAccount(platformId: String) {
         sessionStore.clearPlatform(platformId)
+        runCatching { com.makay.save.net.WebCookieBridge.clearWebViewSession(SocialPlatform.fromId(platformId)) }
         refreshSessions()
     }
 
     fun clearAllSessions() {
         sessionStore.clearAll()
+        SocialPlatform.loginPlatforms.forEach { p ->
+            runCatching { com.makay.save.net.WebCookieBridge.clearWebViewSession(p) }
+        }
         refreshSessions()
     }
 

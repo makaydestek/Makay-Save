@@ -192,6 +192,11 @@ fun WebLoginScreen(
                         val wv = webViewRef
                         if (wv != null) {
                             runCatching { CookieManager.getInstance().flush() }
+                            // Giriş tamamlandıysa çerezleri hemen kavanoza aktar (bağlı durumu doğru olsun)
+                            runCatching {
+                                val app = com.makay.save.MakaySaveApplication.instance
+                                com.makay.save.net.WebCookieBridge.syncWebViewToStore(app.sessionStore, platform)
+                            }
                             collectUsername(wv) { user -> onLoggedIn(platformId, user) }
                         } else {
                             onLoggedIn(platformId, null)

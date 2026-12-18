@@ -240,7 +240,13 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                     onLoggedIn = { platformId, username ->
                         vm.onWebLoginFinished(platformId, username)
                         nav.pop()
-                        AppNotice.show("${com.makay.save.data.model.SocialPlatform.fromId(platformId).displayName} hesabı bağlandı")
+                        val platform = com.makay.save.data.model.SocialPlatform.fromId(platformId)
+                        val linked = vm.sessions.value[platformId] == true
+                        if (linked) {
+                            AppNotice.show("${platform.displayName} hesabı bağlandı")
+                        } else {
+                            AppNotice.show("${platform.displayName} oturumu bulunamadı — girişin tamamlandığından emin olun")
+                        }
                     },
                     onGuestBrowse = { url ->
                         nav.replace(AppScreen.WebBrowse(url, current.platformId))

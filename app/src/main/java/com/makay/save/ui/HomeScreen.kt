@@ -58,6 +58,9 @@ fun HomeScreen(
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
 
+    // Ana sayfa her gösterildiğinde oturum durumunu tazele (WebView oturumu dahil)
+    LaunchedEffect(Unit) { vm.refreshSessions() }
+
     val detected = remember(state.inputUrl) {
         LinkUtils.extractFirstUrl(state.inputUrl)?.let { LinkUtils.parseLink(it) }
     }

@@ -71,6 +71,51 @@ object WebCookieBridge {
         return listOf(base, base.replace("://www.", "://")).filter { it.startsWith("http") }.distinct()
     }
 
+    /**
+     * WebView'da platform oturumu (sessionid / ds_user_id / csrftoken gibi) çerezi var mı?
+     * Çerezler kavanoza kopyalanamasa bile "bağlı" göstergesi doğru kalsın diye kullanılır.
+     */
+    fun hasWebSession(platform: SocialPlatform): Boolean {
+        val hosts = webSessionHosts(platform)
+        if (hosts.isEmpty()) return false
+        return runCatching {
+            val cm = CookieManager.getInstance()
+            hosts.any { host ->
+                val cookie = cm.getCookie("https://$host").orEmpty()
+                cookie.isNotEmpty() && (
+                    cookie.contains("sessionid=") ||
+                        cookie.contains("ds_user_id=") ||
+                        cookie.contains("csrftoken=") ||
+                        cookie.contains("mid=") ||
+                        cookie.contains("x-csrf-token")
+                    )
+            }
+        }.getOrDefault(false)
+    }
+
+    /** Platformun WebView oturum çerezlerini siler (çıkış / bağlantı kaldırma). */
+    fun clearWebViewSession(platform: SocialPlatform) {
+        val hosts = webSessionHosts(platform)
+        if (hosts.isEmpty()) return
+        runCatching {
+            val cm = CookieManager.getInstance()
+            hosts.forEach { host ->
+                listOf("sessionid", "ds_user_id", "csrftoken", "mid", "ig_did", "datr", "c_user", "xs", "auth_token", "ct0")
+                    .forEach { name ->
+                        runCatching { cm.setCookie("https://$host", "$name=; Max-Age=0; path=/") }
+                    }
+            }
+            cm.flush()
+        }
+    }
+
+    private fun webSessionHosts(platform: SocialPlatform): List<String> {
+        val base = platform.webOrigin.ifEmpty { return emptyList() }
+        val host = runCatching { android.net.Uri.parse(base).host }.getOrNull() ?: return emptyList()
+        val h = host.removePrefix("www.")
+        return listOf(host, h, "www.$h", "m.$h").filter { it.isNotEmpty() }.distinct()
+    }
+
     /** Verilen URL'nin platformuna göre WebView çerezlerini kavanoza kopyalar. */
     fun syncForUrl(sessionStore: SessionStore, url: String, platform: SocialPlatform): Int {
         val count = syncWebViewToStore(sessionStore, platform)

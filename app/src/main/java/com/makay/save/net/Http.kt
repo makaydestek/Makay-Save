@@ -182,7 +182,10 @@ class SessionStore(context: Context) {
         val meta = secure.getString(KEY_META).split(',').filter { it.isNotEmpty() }.toMutableSet()
         if (serialized.isEmpty()) meta.remove(platformId) else meta.add(platformId)
         secure.saveString(KEY_META, meta.joinToString(","), commit = true)
-        secure.saveLong(KEY_LAST_CONNECT + platformId, System.currentTimeMillis(), commit = true)
+        // lastConnect yalnızca gerçekten çerez varsa güncellenir; boş kavanoz "bağlı" sayılmaz.
+        if (serialized.isNotEmpty()) {
+            secure.saveLong(KEY_LAST_CONNECT + platformId, System.currentTimeMillis(), commit = true)
+        }
     }
 
     fun cookieJar(): MemoryCookieJar = cookies

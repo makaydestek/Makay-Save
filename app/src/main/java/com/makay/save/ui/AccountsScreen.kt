@@ -60,6 +60,7 @@ fun AccountsScreen(
     var confirmClearAll by remember { mutableStateOf(false) }
     var profileUrl by remember { mutableStateOf("") }
 
+    // Sekmeye her dönüşte oturum durumunu tazele (giriş sonrası 'Bağlı' hemen yansısın)
     LaunchedEffect(Unit) { vm.refreshSessions() }
 
     LazyColumn(
@@ -119,6 +120,7 @@ fun AccountsScreen(
                 connected = connected,
                 username = meta[platform.id],
                 lastConnected = vm.sessionStore.lastConnectedAt(platform.id),
+                hasWebSession = com.makay.save.net.WebCookieBridge.hasWebSession(platform),
                 onConnect = { onConnect(platform.id) },
                 onBrowseProfile = {
                     if (platform.webOrigin.isNotEmpty()) onOpenWebBrowse(platform.webOrigin)
@@ -192,6 +194,7 @@ private fun PlatformSessionCard(
     connected: Boolean,
     username: String?,
     lastConnected: Long,
+    hasWebSession: Boolean = false,
     onConnect: () -> Unit,
     onBrowseProfile: () -> Unit,
     onDisconnect: () -> Unit
