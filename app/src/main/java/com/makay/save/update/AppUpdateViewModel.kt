@@ -234,15 +234,23 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
                     error = null
                 )
             }
-            runCatching {
-                activity.startActivity(repository.installIntent(file))
-            }.onFailure { e ->
-                _state.update {
-                    it.copy(
-                        dialogVisible = true,
-                        error = friendlyError(e, "Kurulum ekranı açılamadı")
-                    )
-                }
+            launchInstall(activity, file)
+        }
+    }
+
+    /**
+     * Kurulum ekranını açar. startActivity herhangi bir nedenle talep reddedilirse
+     * (ActivityNotFoundException, SecurityException, ANR uyarısı vb.) çökme olmaz; hata diyalogda gösterilir.
+     */
+    private fun launchInstall(activity: Activity, file: File) {
+        runCatching {
+            activity.startActivity(repository.installIntent(file))
+        }.onFailure { e ->
+            _state.update {
+                it.copy(
+                    dialogVisible = true,
+                    error = friendlyError(e, "Kurulum ekranı açılamadı. Ayarlar → Bilinmeyen uygulamalar iznini açıp tekrar deneyin.")
+                )
             }
         }
     }
@@ -251,12 +259,25 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
         if (!repository.canRequestInstall()) return
         val file = _state.value.downloadedApk
         if (file != null && file.exists()) {
-            runCatching { activity.startActivity(repository.installIntent(file)) }
+            launchInstall(activity, file)
             _state.update { it.copy(needsInstallPermission = false, error = null) }
             return
         }
         _state.update { it.copy(needsInstallPermission = false, error = null) }
         if (_state.value.available != null) startDownloadAndInstall(activity)
+    }
+
+    /**
+     * İzin verildikten sonra kullanıcı "Güncelle"ye tekrar bastığında: dosya zaten indirilmişse
+     * yeniden indirmeden kurulum ekranını açar.
+     */
+    fun installAgain(activity: Activity) {
+        val file = _state.value.downloadedApk
+        if (file != null && file.isFile) {
+            launchInstall(activity, file)
+        } else {
+            startDownloadAndInstall(activity)
+        }
     }
 
     private fun friendlyError(t: Throwable?, fallback: String): String {

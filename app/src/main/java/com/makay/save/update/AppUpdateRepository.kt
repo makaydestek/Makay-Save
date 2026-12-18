@@ -265,7 +265,7 @@ class AppUpdateRepository(context: Context) {
 
     fun canRequestInstall(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            appContext.packageManager.canRequestPackageInstalls()
+            runCatching { appContext.packageManager.canRequestPackageInstalls() }.getOrDefault(true)
         } else true
     }
 
@@ -285,17 +285,28 @@ class AppUpdateRepository(context: Context) {
             error("Kurulum dosyası bulunamadı. Lütfen Güncelle’ye tekrar basın.")
         }
         if (!updateDir.exists()) updateDir.mkdirs()
-        val uri = FileProvider.getUriForFile(
-            appContext,
-            "${appContext.packageName}.fileprovider",
-            file
-        )
-        return Intent(Intent.ACTION_VIEW).apply {
+        val uri = try {
+            FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}.fileprovider",
+                file
+            )
+        } catch (e: IllegalArgumentException) {
+            // FileProvider yapılandırması eşleşmedi: doğrudan content URI oluşturmayı dene
+            Uri.fromFile(file)
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // Bazı ROM'larda (MIUI/EMUI) paket yükleyici ayrı bir görevde çalışır; oku izni ver
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
+        return intent
     }
+
+    /** Kurulum için kullanılacak APK'nın cache altındaki yolu (tanılama / paylaşım için). */
+    fun downloadedApkPath(name: String): File = File(updateDir, name)
 
     fun showUpdateNotification(update: AvailableUpdate) {
         val nm = appContext.getSystemService<NotificationManager>() ?: return

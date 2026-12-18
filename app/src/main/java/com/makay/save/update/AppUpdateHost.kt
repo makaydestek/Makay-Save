@@ -129,8 +129,12 @@ fun AppUpdateHost(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (activity != null) viewModel.startDownloadAndInstall(activity)
-                        else viewModel.reportNoActivity()
+                        if (activity != null) {
+                            // Dosya zaten indirilmiş/doğrulanmışsa yeniden indirme; kurulum ekranını aç
+                            val existing = state.downloadedApk
+                            if (existing != null && existing.isFile) viewModel.installAgain(activity)
+                            else viewModel.startDownloadAndInstall(activity)
+                        } else viewModel.reportNoActivity()
                     },
                     enabled = !state.downloading
                 ) {
