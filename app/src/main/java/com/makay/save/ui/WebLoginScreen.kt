@@ -76,7 +76,7 @@ fun WebLoginScreen(
         webView.evaluateJavascript(js) { raw ->
             val decoded = decodeJsResult(raw)
             val title = decoded?.optString("t", "").orEmpty()
-            // og:title genellikle "Instagram" veya "kullanici (@kullanici) â€¢ Instagram photos and videos" biçiminde
+            // og:title genellikle "Instagram" veya "kullanici (@kullanici) • Instagram photos and videos" biçiminde
             val uname = Regex("""\(@([A-Za-z0-9._]+)\)""").find(title)?.groupValues?.getOrNull(1)
                 ?: decoded?.optString("u", "")?.takeIf { it.isNotBlank() }
             callback(uname)
@@ -182,7 +182,7 @@ fun WebLoginScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    "Giriş sonrası â€œHazırımâ€a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur.",
+                    "Giriş sonrası “Hazırım”a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -314,14 +314,14 @@ fun WebBrowseScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Gizli Tarayıcı â€” ${LinkUtils.parseLink(lastPageUrl).platform.displayName}",
+                        "Gizli Tarayıcı — ${LinkUtils.parseLink(lastPageUrl).platform.displayName}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        pageTitle.ifBlank { "Sayfa yükleniyorâ€¦" },
+                        pageTitle.ifBlank { "Sayfa yükleniyor…" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

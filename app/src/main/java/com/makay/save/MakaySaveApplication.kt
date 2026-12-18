@@ -55,7 +55,7 @@ class MakaySaveApplication : Application() {
         super.onCreate()
         instance = this
         settings = AppSettingsStore.get(this)
-        downloadsRepo = DownloadsRepository(this)
+        downloadsRepo = DownloadsRepository.get(this)
         historyRepo = HistoryRepository(this)
 
         // Oturum çerezlerini yükle ve OkHttp istemcisini kur

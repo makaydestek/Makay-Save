@@ -79,7 +79,7 @@ fun HistoryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            placeholder = { Text("Bağlantı, açıklama veya kullanıcı adı araâ€¦") },
+            placeholder = { Text("Bağlantı, açıklama veya kullanıcı adı ara…") },
             leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp)
@@ -130,7 +130,7 @@ fun HistoryScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${platform.displayName} Â· ${record.kind.lowercase()} Â· ${record.mediaCount} medya",
+                                    "${platform.displayName} · ${record.kind.lowercase()} · ${record.mediaCount} medya",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1

@@ -103,7 +103,7 @@ fun DownloadsScreen(vm: SaveViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text("Kayıt klasörü", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Pictures/${settings.subFolder} Â· Movies/${settings.subFolder} Â· Music/${settings.subFolder}",
+                        "Pictures/${settings.subFolder} · Movies/${settings.subFolder} · Music/${settings.subFolder}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2
@@ -195,8 +195,8 @@ private fun DownloadRow(
                     } else {
                         Text(
                             when {
-                                record.type == MediaType.VIDEO -> "â–¶"
-                                record.type == MediaType.AUDIO -> "â™ª"
+                                record.type == MediaType.VIDEO -> "▶"
+                                record.type == MediaType.AUDIO -> "♪"
                                 record.type == MediaType.GIF -> "GIF"
                                 else -> "ğŸ–¼"
                             },
@@ -217,9 +217,9 @@ private fun DownloadRow(
                         Text(platform.emoji, style = MaterialTheme.typography.labelSmall)
                         Text(
                             when {
-                                done -> "Tamamlandı Â· ${FormatUtils.bytes(record.sizeBytes)}"
-                                running && record.status == DownloadRecord.STATUS_QUEUED -> "Sırada bekliyorâ€¦"
-                                running -> "İndiriliyor Â· %$progress"
+                                done -> "Tamamlandı · ${FormatUtils.bytes(record.sizeBytes)}"
+                                running && record.status == DownloadRecord.STATUS_QUEUED -> "Sırada bekliyor…"
+                                running -> "İndiriliyor · %$progress"
                                 record.status == DownloadRecord.STATUS_CANCELLED -> "İptal edildi"
                                 else -> "Hata: ${record.error?.take(60) ?: "bilinmiyor"}"
                             },
@@ -305,7 +305,7 @@ fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) ->
             }
             uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         } else {
-            // MediaStore göreli yol: .../MakaySave/ad.ext â†’ görüntüleyiciye içerik URI'si gerekir.
+            // MediaStore göreli yol: .../MakaySave/ad.ext → görüntüleyiciye içerik URI'si gerekir.
             // Bu durumda MediaStore'dan isimle ara
             val found = findMediaStoreUri(context, file = java.io.File(path).name, type = record.type)
             if (found == null) {

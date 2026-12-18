@@ -126,7 +126,7 @@ fun HomeScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PlatformBadge(detected.platform.emoji, detected.platform.displayName, detected.platform.accentColor)
                             Text(
-                                detected.kind.label + (detected.username?.let { " Â· @$it" } ?: ""),
+                                detected.kind.label + (detected.username?.let { " · @$it" } ?: ""),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -160,7 +160,7 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton(
-                        text = if (state.analyzing) "Medya aranıyorâ€¦" else "Bağlantıyı çöz",
+                        text = if (state.analyzing) "Medya aranıyor…" else "Bağlantıyı çöz",
                         icon = if (!state.analyzing) AppIcons.Search else null,
                         loading = state.analyzing,
                         enabled = state.inputUrl.isNotBlank(),
@@ -204,7 +204,7 @@ fun HomeScreen(
                             emoji = SocialPlatform.fromId(record.platformId).emoji,
                             platformName = SocialPlatform.fromId(record.platformId).displayName,
                             title = record.title ?: record.url,
-                            subtitle = "${record.kind.lowercase()} Â· ${record.mediaCount} medya Â· ${FormatUtils.relativeTime(record.timestamp)}",
+                            subtitle = "${record.kind.lowercase()} · ${record.mediaCount} medya · ${FormatUtils.relativeTime(record.timestamp)}",
                             onClick = {
                                 vm.pasteFromClipboard(record.url)
                                 onAnalyze(record.url)
@@ -223,12 +223,12 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Hesap bağla (giriş gerektiren içerikler)", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Instagram, TikTok, Facebook, X, YouTube ve daha fazlası â€” girişi gizli tarayıcıda yap, cihazda güvenle sakla.",
+                            "Instagram, TikTok, Facebook, X, YouTube ve daha fazlası — girişi gizli tarayıcıda yap, cihazda güvenle sakla.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text("â†’", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("→", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -298,7 +298,7 @@ private fun PlatformQuickCard(platform: SocialPlatform, connected: Boolean, onCl
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            if (connected) "Bağlı âœ“" else "Bağlan",
+            if (connected) "Bağlı ✓" else "Bağlan",
             style = MaterialTheme.typography.labelSmall,
             color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -315,7 +315,7 @@ private fun RecentLinkRow(emoji: String, platformName: String, title: String, su
                 Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            Text("â†’", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
     }
 }

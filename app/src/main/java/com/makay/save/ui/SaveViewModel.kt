@@ -59,6 +59,8 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
     val downloads: StateFlow<List<DownloadRecord>> = downloadsRepo.records
     val history: StateFlow<List<ResolvedLinkRecord>> = historyRepo.items
     val active: StateFlow<Map<String, DownloadManagerEngine.ActiveDownload>> = engine.active
+    val completedNotice: StateFlow<Pair<String, String>?> = engine.completedNotice
+    val failedNotice: StateFlow<Pair<String, String>?> = engine.failedNotice
 
     private val _resolve = MutableStateFlow(ResolveUiState())
     val resolve: StateFlow<ResolveUiState> = _resolve.asStateFlow()

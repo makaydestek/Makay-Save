@@ -85,13 +85,30 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
         }
     }
 
-    // Bildirim izni (Android 13+) â€” indirmeler başladığında bir kez istenir
+    // Bildirim izni (Android 13+) — indirmeler başladığında bir kez istenir
     LaunchedEffect(Unit) {
         ensureNotificationPermission(context)
     }
 
     // Aktif indirme varsa ön plan servisini başlat; yoksa durdur
     val active by vm.active.collectAsStateWithLifecycle()
+
+    // İndirme tamamlanınca / başarısız olunca anlık bildirim (hangi sekmede olursa olsun)
+    val completedNotice by vm.completedNotice.collectAsStateWithLifecycle()
+    LaunchedEffect(completedNotice) {
+        val notice = completedNotice ?: return@LaunchedEffect
+        // Sadece görünen ekranın anlık mesajını temizle (resolve.infoMessage), motor bildirimi kaldır
+        vm.consumeInfoMessage()
+        AppNotice.show("Kaydedildi: ${notice.second}")
+        vm.engine.clearCompletedNotice()
+    }
+    val failedNotice by vm.failedNotice.collectAsStateWithLifecycle()
+    LaunchedEffect(failedNotice) {
+        val notice = failedNotice ?: return@LaunchedEffect
+        vm.consumeInfoMessage()
+        AppNotice.show("İndirme başarısız: ${notice.second}")
+        vm.engine.clearFailedNotice()
+    }
     LaunchedEffect(active.isNotEmpty()) {
         runCatching {
             if (active.isNotEmpty()) {

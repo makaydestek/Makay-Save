@@ -74,7 +74,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     Spacer(Modifier.height(4.dp))
                     SettingRow(
                         title = "Kayıt klasörü",
-                        subtitle = "Pictures/${settings.subFolder} Â· Movies/${settings.subFolder} Â· Music/${settings.subFolder}",
+                        subtitle = "Pictures/${settings.subFolder} · Movies/${settings.subFolder} · Music/${settings.subFolder}",
                         modifier = Modifier.androidxClickable { folderDialog = true }
                     ) {
                         Text("Değiştir", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
@@ -329,7 +329,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                 Column {
                     Text("Hakkında", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text("MakaySave Â· Sürüm ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+                    Text("MakaySave · Sürüm ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "MakaySave; Instagram, TikTok, Facebook, X (Twitter), YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat ve diğer sosyal medya platformlarına bağlı değildir. Yalnızca kendi hesabınızdaki ve telif hakkına saygı gösterdiğiniz içerikleri indirin. İçerikleri nasıl kullandığınızdan geliştirici sorumlu değildir.",

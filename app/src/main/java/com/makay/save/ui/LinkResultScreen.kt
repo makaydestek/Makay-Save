@@ -86,7 +86,7 @@ fun LinkResultScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(12.dp))
-                        Text("Medya aranıyorâ€¦", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Medya aranıyor…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -118,7 +118,7 @@ fun LinkResultScreen(
                     )
 
                     PrimaryButton(
-                        text = "Gizli tarayıcıda aç (giriş yap â†’ medyayı topla)",
+                        text = "Gizli tarayıcıda aç (giriş yap → medyayı topla)",
                         icon = AppIcons.Public,
                         onClick = { onOpenWebBrowse(result.sourceUrl) }
                     )
@@ -153,7 +153,7 @@ fun LinkResultScreen(
                             PlatformBadge(result.platform.emoji, result.platform.displayName, result.platform.accentColor)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "${result.items.size} medya bulundu" + if (result.requiresLogin) " Â· giriş gerekebilir" else "",
+                                "${result.items.size} medya bulundu" + if (result.requiresLogin) " · giriş gerekebilir" else "",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -201,7 +201,7 @@ fun LinkResultScreen(
                             item {
                                 RoundedCard(contentPadding = PaddingValues(10.dp)) {
                                     Text(
-                                        "Her öğe bir gönderi bağlantısıdır. İndirmek için gönderinin içinde \"medyayı seç\" adımına geçeceksiniz â€” tek tek ya da toplu seçim yapabilirsiniz.",
+                                        "Her öğe bir gönderi bağlantısıdır. İndirmek için gönderinin içinde \"medyayı seç\" adımına geçeceksiniz — tek tek ya da toplu seçim yapabilirsiniz.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -338,9 +338,9 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                 ) {
                     Text(
                         when (item.type) {
-                            MediaType.VIDEO -> "â–¶  Video"
+                            MediaType.VIDEO -> "▶  Video"
                             MediaType.GIF -> "GIF"
-                            MediaType.AUDIO -> "â™ª Ses"
+                            MediaType.AUDIO -> "♪ Ses"
                             MediaType.PHOTO -> "ğŸ–¼ Fotoğraf"
                         },
                         color = Color.White,

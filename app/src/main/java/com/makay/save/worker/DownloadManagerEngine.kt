@@ -41,13 +41,25 @@ import java.util.concurrent.TimeUnit
 class DownloadManagerEngine private constructor(private val app: Application) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val downloadsRepo = DownloadsRepository(app)
+    /** Tekil depo: UI (SaveViewModel.graph.downloadsRepo) ile aynı örnek olmalı ki kuyruk görünür olsun. */
+    private val downloadsRepo = DownloadsRepository.get(app)
     private val settingsStore = AppSettingsStore.get(app)
 
     data class ActiveDownload(val recordId: String, val fileName: String, val progress: Int, val bytes: Long, val total: Long, val platform: String)
 
     private val _active = MutableStateFlow<Map<String, ActiveDownload>>(emptyMap())
     val active: StateFlow<Map<String, ActiveDownload>> = _active.asStateFlow()
+
+    /** Tamamlanan (done) kayıtların mesaj kuyruğu: UI anlık bildirim gösterebilsin. */
+    private val _completed = MutableStateFlow<Pair<String, String>?>(null)
+    val completedNotice: StateFlow<Pair<String, String>?> = _completed.asStateFlow()
+
+    /** Hatalı kayıtlar için kısa bildirim (kayıt id -> hata mesajı). */
+    private val _failed = MutableStateFlow<Pair<String, String>?>(null)
+    val failedNotice: StateFlow<Pair<String, String>?> = _failed.asStateFlow()
+
+    fun clearCompletedNotice() { _completed.value = null }
+    fun clearFailedNotice() { _failed.value = null }
 
     private val jobs = mutableMapOf<String, Job>()
     private val runningJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
@@ -177,6 +189,7 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                         )
                     )
                     removeActive(record.id)
+                    _completed.value = (record.id to displayName)
                     done = true
                 } catch (ce: CancellationException) {
                     throw ce
@@ -194,6 +207,7 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                         retryCount = record.retryCount + 1
                     )
                 )
+                _failed.value = (record.id to (lastError ?: "İndirme başarısız"))
                 removeActive(record.id)
             }
         } finally {

@@ -213,7 +213,7 @@ private fun PlatformSessionCard(
                         Text(platform.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (connected) "â— Bağlı" else "â—‹ Bağlı değil",
+                            if (connected) "● Bağlı" else "○ Bağlı değil",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
@@ -222,7 +222,7 @@ private fun PlatformSessionCard(
                     if (connected) {
                         Text(
                             buildString {
-                                if (!username.isNullOrBlank()) append("@$username Â· ")
+                                if (!username.isNullOrBlank()) append("@$username · ")
                                 if (lastConnected > 0) append("Son: ${FormatUtils.relativeTime(lastConnected)}") else append("Oturum kayıtlı")
                             },
                             style = MaterialTheme.typography.bodySmall,

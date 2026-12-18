@@ -62,11 +62,25 @@ class JsonFileStore<T>(
 }
 
 /** İndirme kayıtları deposu: kalıcı JSON dosyası + canlı StateFlow. */
-class DownloadsRepository(context: Context) {
+class DownloadsRepository private constructor(context: Context) {
 
     private val store = JsonFileStore(context, "downloads.json", object : TypeToken<List<DownloadRecord>>() {})
     private val _records = MutableStateFlow<List<DownloadRecord>>(emptyList())
     val records: StateFlow<List<DownloadRecord>> = _records.asStateFlow()
+
+    companion object {
+        @Volatile
+        private var instance: DownloadsRepository? = null
+
+        /**
+         * Tekil örnek: UI (SaveViewModel) ve indirme motoru aynı StateFlow'u görsün.
+         * İki ayrı örnek oluşursa motorun güncellediği kayıtlar arayüzde görünmez.
+         */
+        fun get(context: Context): DownloadsRepository =
+            instance ?: synchronized(this) {
+                instance ?: DownloadsRepository(context.applicationContext).also { instance = it }
+            }
+    }
 
     init {
         _records.value = store.read() ?: emptyList()
