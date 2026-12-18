@@ -169,6 +169,48 @@ if errorlevel 1 (
 echo  [OK] https://github.com/%REPO%/releases/tag/%TAG%
 echo.
 
+REM ============================================================
+REM  Eski GitHub surumlerini temizle (yalnizca %TAG% kalir)
+REM  MakayCleaner APK-Hazirla.bat ile ayni mantik:
+REM   1) Tum tag adlarini topla
+REM   2) Yeni surum disindaki release'leri sil (--cleanup-tag)
+REM   3) Release'siz kalan tag'leri de sil
+REM ============================================================
+echo Eski GitHub surumleri siliniyor (yalnizca %TAG% kalir)...
+set "TAGS_FILE=%TEMP%\makay-save-tags.txt"
+set "ALL_TAGS=%TEMP%\makay-save-all-tags.txt"
+
+gh api "repos/%REPO%/tags" --paginate --jq ".[].name" > "%ALL_TAGS%" 2>nul
+gh release list --repo %REPO% --limit 200 --json tagName -q ".[].tagName" > "%TAGS_FILE%" 2>nul
+if exist "%TAGS_FILE%" (
+    for /f "usebackq delims=" %%T in ("%TAGS_FILE%") do (
+        if /i not "%%T"=="%TAG%" (
+            gh release delete "%%T" --repo %REPO% --yes --cleanup-tag >nul 2>&1
+            if errorlevel 1 (
+                echo  [UYARI] release silinemedi: %%T
+            ) else (
+                echo  - release silindi: %%T
+            )
+        )
+    )
+    del /q "%TAGS_FILE%" >nul 2>&1
+)
+
+if exist "%ALL_TAGS%" (
+    for /f "usebackq delims=" %%T in ("%ALL_TAGS%") do (
+        if /i not "%%T"=="%TAG%" (
+            gh api -X DELETE "repos/%REPO%/git/refs/tags/%%T" >nul 2>&1
+            if errorlevel 1 (
+                echo  [UYARI] tag silinemedi: %%T
+            ) else (
+                echo  - tag silindi: %%T
+            )
+        )
+    )
+    del /q "%ALL_TAGS%" >nul 2>&1
+)
+echo.
+
 if "%NOPAUSE%"=="0" start "" explorer "%APK_DIR%"
 echo ================================================
 echo  Tamamlandi - MakaySave v%VERSION%

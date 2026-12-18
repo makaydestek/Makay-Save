@@ -117,8 +117,16 @@ gradlew assembleRelease    :: APK\MakaySave_vX.Y.Z.apk + .sha256 + mapping
 ## Yayınlama
 
 `APK-Hazirla.bat` tek komutla: açık değişiklikleri commit → `VERSION.txt` artır → `assembleRelease` →
-`APK/MakaySave_vX.Y.Z.apk` + `.sha256` → commit + push → GitHub Release (varsa `gh`). `publishReleaseApk`
-görevi yalnızca paket üretildiyse çalışır; temizlik sırasında APK silinmez.
+`APK/MakaySave_vX.Y.Z.apk` + `.sha256` → commit + push → GitHub Release (varsa `gh`) → **eski
+sürümleri sil** (MakayCleaner ile aynı mantık):
+
+1. `gh api repos/<repo>/tags` ile tüm tag'ler toplanır.
+2. `gh release list` → yeni `%TAG%` dışındaki her release `gh release delete <tag> --yes --cleanup-tag`
+   ile silinir (asset'ler + tag birlikte).
+3. Release'siz kalan tag'ler (`gh api -X DELETE .../git/refs/tags/<tag>`) ayrıca temizlenir.
+
+Böylece GitHub'da her zaman **yalnızca en son sürüm** (release + tag + `APK/` klasörü) kalır.
+`publishReleaseApk` görevi yalnızca paket üretildiyse çalışır; temizlik sırasında APK silinmez.
 
 ## Testler
 

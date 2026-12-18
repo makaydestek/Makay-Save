@@ -3,7 +3,22 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
-## [1.0.1] — 2026-12-17
+## [1.0.4] - 2026-12-18
+
+### Değişen
+- `APK-Hazirla.bat`: yeni sürüm yayınlandıktan sonra **eski GitHub release'leri ve tag'leri silinir**
+  (MakayCleaner ile aynı mantık: `gh release delete --cleanup-tag` + `gh api -X DELETE .../git/refs/tags/...`);
+  sunucuda yalnızca son sürüm kalır.
+- `DownloadsRepository` tekil örnek (`get()`): indirme motoru ve arayüz aynı kuyruğu paylaşır.
+
+## [1.0.3] - 2026-12-18
+
+### Düzeltilen
+- Türkçe karakter bozulması (mojibake) tüm `.kt` kaynaklarında giderildi (`Ä±`, `ÅŸ`, `ÄŸ`, `Ã¼`, `Ã¶`, `â€”` vb.).
+- İndirme kuyruğu UI ile aynı depoyu paylaşmıyordu; `DownloadsRepository.get()` tekil örneği ile düzeltildi.
+- İndirme tamamlandı/başarısız anlık bildirimi eklendi (`completedNotice` / `failedNotice`).
+
+## [1.0.1] - 2026-12-17
 
 ### Eklenen
 - Tam TR/EN arayüz: `L10n` çeviri tablosu, `loc()`/`tr()` yardımcıları, Ayarlar'da anında dil değişimi
