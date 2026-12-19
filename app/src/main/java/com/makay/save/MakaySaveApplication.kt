@@ -54,6 +54,8 @@ class MakaySaveApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Kayıtlı dil seçimini yükle (soğuk açılışta seçim kaybolmasın)
+        runCatching { com.makay.save.util.Lang.init(this) }
         settings = AppSettingsStore.get(this)
         downloadsRepo = DownloadsRepository.get(this)
         historyRepo = HistoryRepository(this)
@@ -67,6 +69,20 @@ class MakaySaveApplication : Application() {
             .build()
 
         engine = DownloadManagerEngine.get(this)
+        // Süresi dolmuş CDN URL'si (403/404/410): kaynağı yeniden çözüp aynı medyanın taze URL'sini dene
+        engine.reResolver = { record ->
+            val target = record.permalink ?: record.sourceUrl ?: ""
+            if (target.isBlank()) null else {
+                val result = runCatching {
+                    com.makay.save.parser.ScraperRepository().resolve(target, settings.get().quality)
+                }.getOrNull()
+                val candidates = result?.items?.filter { it.type == record.type } ?: emptyList()
+                val match = candidates.firstOrNull { it.username == record.username && it.caption == record.caption }
+                    ?: candidates.firstOrNull { it.username == record.username }
+                    ?: candidates.firstOrNull()
+                match?.url
+            }
+        }
         engine.resume()
 
         // Kesilen indirmeleri kuyruğa geri al

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tüm trafik yalnızca HTTPS üzerinden akar. Medya CDN'leri ve platform sayfaları HTTPS'tir;
+  HTTP'ye düşme (ağ ortası müdahale / sahte medya) riskini kapatır.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

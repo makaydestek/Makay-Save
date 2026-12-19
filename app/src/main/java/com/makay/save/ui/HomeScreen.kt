@@ -240,7 +240,7 @@ fun HomeScreen(
         item {
             RoundedCard(onClick = onOpenAccounts) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ğŸ”", style = MaterialTheme.typography.headlineSmall)
+                    Text("🔐", style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Hesap bağla (giriş gerektiren içerikler)", fontWeight = FontWeight.SemiBold)

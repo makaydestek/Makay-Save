@@ -72,8 +72,10 @@ object WebCookieBridge {
     }
 
     /**
-     * WebView'da platform oturumu (sessionid / ds_user_id / csrftoken gibi) çerezi var mı?
-     * Çerezler kavanoza kopyalanamasa bile "bağlı" göstergesi doğru kalsın diye kullanılır.
+     * WebView'da platform oturumu (gerçek kimlik doğrulama çerezi) var mı?
+     * DİKKAT: `csrftoken`/`mid`/`ig_did` gibi çerezler anonim ziyaretçiye de verilir;
+     * bunlar oturum sayılırsa uygulama hesabı bağlı sanıp giriş ekranını atlar.
+     * Kontrol [SessionAuthPolicy] üzerinden yapılır (yalnızca gerçek oturum çerezleri).
      */
     fun hasWebSession(platform: SocialPlatform): Boolean {
         val hosts = webSessionHosts(platform)
@@ -81,14 +83,7 @@ object WebCookieBridge {
         return runCatching {
             val cm = CookieManager.getInstance()
             hosts.any { host ->
-                val cookie = cm.getCookie("https://$host").orEmpty()
-                cookie.isNotEmpty() && (
-                    cookie.contains("sessionid=") ||
-                        cookie.contains("ds_user_id=") ||
-                        cookie.contains("csrftoken=") ||
-                        cookie.contains("mid=") ||
-                        cookie.contains("x-csrf-token")
-                    )
+                SessionAuthPolicy.hasAuthSession(platform.id, cm.getCookie("https://$host"))
             }
         }.getOrDefault(false)
     }

@@ -148,7 +148,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             val quality = settingsStore.get().quality
             val result = withContext(Dispatchers.IO) {
                 runCatching { scraper.resolve(link.url, quality) }.fold(
-                    onSuccess = { it },
+                    onSuccess = { scraper.applyQualitySelection(it, quality) },
                     onFailure = { e ->
                         MediaExtractionResult(
                             sourceUrl = link.url,
@@ -180,7 +180,9 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                     downloadSelected(all = true)
                 }
             } else {
-                pendingShareAutoDownload = false
+                // Giriş gerekiyorsa (webviewUrl açılacak) paylaşımdan otomatik indirme bayrağını koru;
+                // giriş/gizli tarayıcı sonrası medya toplandığında tetiklenir.
+                if (!needsWebLogin) pendingShareAutoDownload = false
             }
         }
     }
@@ -210,7 +212,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             caption = null
         )
         val collected = ScraperRepository.CollectedMedia(urls, pageUrl)
-        val merged = scraper.mergeWithCollected(base, collected, quality)
+        val merged = scraper.applyQualitySelection(scraper.mergeWithCollected(base, collected, quality), quality)
         val fixedItems = if (caption != null || username != null) {
             merged.items.map { it.copy(caption = it.caption ?: caption, username = it.username ?: username) }
         } else merged.items
@@ -235,7 +237,17 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 } else null
             )
         }
-        if (final.items.isNotEmpty()) recordHistory(final)
+        if (final.items.isNotEmpty()) {
+            recordHistory(final)
+            // Paylaş menüsünden gelindiyse ve ayar açıksa: giriş/gizli tarayıcı sonrası hemen indir
+            val openFromShare = pendingShareAutoDownload
+            pendingShareAutoDownload = false
+            if (openFromShare && settingsStore.get().autoDownloadOnShare) {
+                downloadSelected(all = true)
+            }
+        } else {
+            pendingShareAutoDownload = false
+        }
     }
 
     /** WebView medya bulamadıysa gösterilecek mesajı ayarlar. */
@@ -408,12 +420,17 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         val imported = runCatching { com.makay.save.net.WebCookieBridge.syncWebViewToStore(sessionStore, platform) }.getOrDefault(0)
         // 2) Kavanoza çerez geldiyse diske yaz; gelmediyse boş kavanoz yazma (bağlı göstergesi yanlış olmasın)
         if (imported > 0) sessionStore.persist(platformId)
-        // 3) WebView oturumu sürüyor mu? (bazı cihazlarda çerezler kavanoza kopyalanamayabilir)
+        // 3) WebView oturumu sürüyor mu? (gerçek kimlik doğrulama çerezi aranır; anonim csrftoken sayılmaz)
         val hasWeb = com.makay.save.net.WebCookieBridge.hasWebSession(platform)
-        val linked = imported > 0 || hasWeb
+        val linked = sessionStore.hasSession(platformId) || hasWeb
         if (!username.isNullOrBlank()) sessionStore.setUsername(platformId, username)
         refreshSessions()
-        val msg = if (linked) "${platform.displayName} hesabı bağlandı" else "${platform.displayName} oturumu bulunamadı — girişi tamamladıktan sonra 'Hazırım'a dokunun"
+        val msg = when {
+            !linked -> "${platform.displayName} oturumu bulunamadı — girişi tamamladıktan sonra 'Hazırım'a dokunun"
+            !sessionStore.isEncryptionAvailable ->
+                "${platform.displayName} hesabı bağlandı (şifreli depo kullanılamıyor; oturum yalnızca bu oturumluk geçerli)"
+            else -> "${platform.displayName} hesabı bağlandı"
+        }
         _resolve.update { it.copy(infoMessage = msg) }
     }
 

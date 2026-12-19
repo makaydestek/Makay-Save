@@ -186,4 +186,38 @@ class ParsersTest {
         assertTrue(result.any { it.type == MediaType.VIDEO && it.url.contains("DASH_720.mp4") })
         assertTrue(result.any { it.type == MediaType.PHOTO })
     }
+
+    @Test
+    fun redditHlsOnlyIsNotReturnedAsSingleVideo() {
+        // fallback_url yoksa yalnızca hls_url (playlist) vardır; tek video dosyası gibi sunulmamalı
+        val json = """
+        [{"kind":"Listing","data":{"children":[{"kind":"t3","data":{
+          "title":"HLS","author":"redditor","permalink":"/r/test/comments/abc/title/",
+          "is_video":true,
+          "secure_media":{"reddit_video":{"hls_url":"https://v.redd.it/abc/HLS.m3u8","width":1280,"height":720}}
+        }}]}}]
+        """.trimIndent()
+        val result = RedditParser.parse(json, link("https://www.reddit.com/r/test/comments/abc/title/"), "best")
+        assertTrue(result.none { it.type == MediaType.VIDEO })
+    }
+
+    @Test
+    fun qualitySelectionPicksLowAndMediumVariants() {
+        val variants = listOf(
+            com.makay.save.data.model.MediaVariant("https://cdn/low.jpg", width = 360, height = 360, type = MediaType.PHOTO, quality = "360px"),
+            com.makay.save.data.model.MediaVariant("https://cdn/mid.jpg", width = 720, height = 720, type = MediaType.PHOTO, quality = "720px"),
+            com.makay.save.data.model.MediaVariant("https://cdn/high.jpg", width = 1080, height = 1080, type = MediaType.PHOTO, quality = "1080px")
+        )
+        val item = com.makay.save.data.model.MediaItem(
+            "1", SocialPlatform.INSTAGRAM, MediaType.PHOTO, "https://cdn/high.jpg", variants = variants
+        )
+        val result = com.makay.save.data.model.MediaExtractionResult(
+            sourceUrl = "https://instagram.com/p/x", platform = SocialPlatform.INSTAGRAM,
+            kind = com.makay.save.data.model.LinkKind.POST, items = listOf(item)
+        )
+        val scraper = ScraperRepository()
+        assertEquals("https://cdn/high.jpg", scraper.applyQualitySelection(result, "best").items.first().url)
+        assertEquals("https://cdn/low.jpg", scraper.applyQualitySelection(result, "low").items.first().url)
+        assertEquals("https://cdn/mid.jpg", scraper.applyQualitySelection(result, "medium").items.first().url)
+    }
 }

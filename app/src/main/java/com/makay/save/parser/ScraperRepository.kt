@@ -328,7 +328,21 @@ class ScraperRepository {
         val html = text ?: fetchHtml(link.url, platformId = "reddit")
         if (html == null) return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit")
         val items = RedditParser.parse(html, link, quality)
-        if (items.isEmpty()) return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit", html = html)
+        if (items.isEmpty()) {
+            // Yalnızca HLS playlist'i (hls_url) varsa tek dosya olarak kaydedilemez
+            if (html.contains("hls_url")) {
+                return MediaExtractionResult(
+                    sourceUrl = link.url,
+                    platform = SocialPlatform.REDDIT,
+                    kind = link.kind,
+                    items = emptyList(),
+                    username = link.username,
+                    errorMessage = ExtractionProblem.UNSUPPORTED_CONTENT.userMessage,
+                    problemCode = ExtractionProblem.UNSUPPORTED_CONTENT.name
+                )
+            }
+            return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit", html = html)
+        }
         return MediaExtractionResult(link.url, SocialPlatform.REDDIT, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 
@@ -360,6 +374,42 @@ class ScraperRepository {
     // ---------------------------------------------------------------------
     // Kalite + tür yardımcıları
     // ---------------------------------------------------------------------
+
+    /**
+     * Seçilen global kalite tercihini (medium/low) medya varyantlarına uygular.
+     * Ayrıştırıcılar tüm varyantları `item.variants` içinde döndürür; "best" dışındaki
+     * tercih seçilince en yakın varyant (boyut/çözünürlük sıralı) ana URL olarak seçilir.
+     */
+    fun applyQualitySelection(result: MediaExtractionResult, quality: String): MediaExtractionResult {
+        if (quality == "best" || result.items.isEmpty() || result.items.none { it.variants.isNotEmpty() }) return result
+        return result.copy(items = result.items.map { applyQualityToItem(it, quality) })
+    }
+
+    fun applyQualityToItem(item: MediaItem, quality: String): MediaItem {
+        if (quality == "best" || item.variants.isEmpty()) return item
+        val sameType = item.variants.filter { it.type == item.type }
+        val pool = sameType.ifEmpty { item.variants }
+        val sorted = pool.sortedBy { variantRank(it) }
+        val chosen = when (quality) {
+            "low" -> sorted.first()
+            "medium" -> sorted[sorted.size / 2]
+            else -> return item
+        }
+        return item.copy(
+            url = applyQuality(chosen.url, quality),
+            type = chosen.type,
+            width = chosen.width ?: item.width,
+            height = chosen.height ?: item.height
+        )
+    }
+
+    private fun variantRank(v: MediaVariant): Long {
+        val w = (v.width ?: 0).toLong()
+        val h = (v.height ?: 0).toLong()
+        if (w > 0 || h > 0) return w * 10000 + h
+        // Boyut yoksa kalite etiketindeki sayı (ör. "720p", "1080px") kullanılır
+        return Regex("\\d+").find(v.quality)?.value?.toLongOrNull() ?: 0L
+    }
 
     /** URL'ye kalite parametresi ekler (SnapCDN/CDN, TikTok vb.). */
     fun applyQuality(url: String, quality: String): String {

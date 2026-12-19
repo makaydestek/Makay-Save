@@ -44,7 +44,12 @@ import kotlinx.coroutines.launch
 
 /** Uygulamanın kök Compose iskeleti: alt sekme çubuğu + gezinme + bildirim ana makinesi. */
 @Composable
-fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsumed: () -> Unit = {}) {
+fun SaveApp(
+    vm: SaveViewModel,
+    initialLink: String? = null,
+    initialLinkFromShare: Boolean = false,
+    onInitialLinkConsumed: () -> Unit = {}
+) {
     val nav = remember { AppNavigator(AppScreen.Home) }
     val current = nav.current
     @Suppress("UNUSED_VARIABLE")
@@ -77,6 +82,8 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
     LaunchedEffect(initialLink) {
         if (!initialLink.isNullOrBlank() && initialLink != lastLink) {
             lastLink = initialLink
+            // Paylaş menüsünden (ACTION_SEND) geldiyse: analiz sonrası otomatik indirme bayrağı
+            if (initialLinkFromShare) vm.markOpenedFromShare()
             vm.pasteFromClipboard(initialLink)
             nav.resetTo(AppScreen.Home)
             nav.navigate(AppScreen.LinkResult(initialLink))
@@ -272,7 +279,9 @@ fun SaveApp(vm: SaveViewModel, initialLink: String? = null, onInitialLinkConsume
                         }
                     },
                     onGuestBrowse = { url ->
-                        nav.replace(AppScreen.WebBrowse(url, current.platformId))
+                        // Gizli tarayıcı: asıl bağlantıyı aç (ana sayfayı değil)
+                        val target = current.nextUrl ?: url
+                        nav.replace(AppScreen.WebBrowse(target, current.platformId))
                     }
                 )
 

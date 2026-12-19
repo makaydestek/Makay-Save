@@ -142,9 +142,21 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     Spacer(Modifier.height(4.dp))
                     SettingRow(
                         title = "Oturum şifreleme",
-                        subtitle = if (vm.sessionStore.hasSession("instagram")) "Android Keystore ile şifreli saklama" else "Oturum bağlandığında etkinleşir"
+                        subtitle = when {
+                            !vm.sessionStore.isEncryptionAvailable ->
+                                "Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli"
+                            vm.sessionStore.hasSession("instagram") || vm.sessionStore.hasSession("tiktok") ||
+                                vm.sessionStore.hasSession("twitter") || vm.sessionStore.hasSession("facebook") ->
+                                "Android Keystore ile şifreli saklama"
+                            else -> "Oturum bağlandığında etkinleşir"
+                        }
                     ) {
-                        Text(loc("Etkin", "Enabled"), color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                        val encOk = vm.sessionStore.isEncryptionAvailable
+                        Text(
+                            if (encOk) loc("Etkin", "Enabled") else "Kullanılamıyor",
+                            color = if (encOk) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                     DividerLine()
                     SettingRow(

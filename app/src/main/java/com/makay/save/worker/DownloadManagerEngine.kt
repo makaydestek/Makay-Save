@@ -71,8 +71,16 @@ class DownloadManagerEngine private constructor(private val app: Application) {
     private val lastDbWrite = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val lastDbProgress = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
+    /**
+     * Süresi dolmuş CDN URL'si için kaynağı yeniden çözer (403/410 vb.).
+     * [MakaySaveApplication] tarafından bağlanır: bağlantıyı yeniden ayrıştırıp aynı medyanın
+     * taze URL'sini döndürür. null dönerse kayıt başarısız sayılır.
+     */
+    @Volatile
+    var reResolver: ((DownloadRecord) -> String?)? = null
+
     companion object {
-        private const val MAX_ATTEMPTS = 3
+        private const val MAX_ATTEMPTS = DownloadRetryPolicy.MAX_ATTEMPTS
         private const val TAG = "DownloadEngine"
 
         @Volatile
@@ -151,33 +159,38 @@ class DownloadManagerEngine private constructor(private val app: Application) {
     private suspend fun runRecord(record: DownloadRecord) {
         try {
             val settings = settingsStore.get()
-            val displayName = buildFileName(record, settings.saveOriginalName)
-            val updated = record.copy(
-                status = DownloadRecord.STATUS_RUNNING, fileName = displayName, progress = 0, error = null
+            var current = record.copy(
+                status = DownloadRecord.STATUS_RUNNING,
+                fileName = buildFileName(record, settings.saveOriginalName),
+                progress = 0,
+                error = null
             )
-            downloadsRepo.update(updated)
-            updateActive(record.id, displayName, 0, 0, 0, record.platformId)
+            val displayName = current.fileName ?: buildFileName(record, settings.saveOriginalName)
+            downloadsRepo.update(current)
+            updateActive(record.id, displayName, 0, 0, 0, current.platformId)
 
-            val mime = MediaStoreSaver.resolveMime(record.type, extOf(record.url))
+            var mime = MediaStoreSaver.resolveMime(current.type, extOf(current.url))
             var lastError: String? = null
             var done = false
             var attempt = 0
+            var reResolveTried = false
             while (attempt < MAX_ATTEMPTS && !done) {
                 attempt++
                 if (paused.get()) return
                 try {
+                    val activeRecord = current
                     val saved = withContext(Dispatchers.IO) {
                         MediaStoreSaver.save(
                             context = app,
                             folder = settings.subFolder,
                             fileName = displayName,
-                            type = record.type,
+                            type = activeRecord.type,
                             mime = mime,
-                            input = { openStream(record, settings) { read, total -> onProgress(record, read, total) } }
+                            input = { openStream(activeRecord, settings) { read, total -> onProgress(activeRecord, read, total) } }
                         )
                     }
                     downloadsRepo.update(
-                        updated.copy(
+                        current.copy(
                             status = DownloadRecord.STATUS_DONE,
                             progress = 100,
                             localPath = saved.displayPath,
@@ -196,18 +209,41 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                 } catch (ve: MediaValidationException) {
                     // Deterministik doğrulama hatası: aynı URL'yi tekrar denemek sonucu değiştirmez
                     lastError = ve.message ?: "İçerik doğrulaması başarısız"
-                    SoftErrorLogger.warn(TAG, "İçerik doğrulama hatası ${record.url.take(80)}", ve)
+                    SoftErrorLogger.warn(TAG, "İçerik doğrulama hatası ${current.url.take(80)}", ve)
                     done = false
                     break
+                } catch (he: HttpStatusException) {
+                    lastError = he.message ?: "HTTP ${he.code}"
+                    SoftErrorLogger.warn(TAG, "İndirme HTTP ${he.code} (deneme $attempt) ${current.url.take(80)}", he)
+                    // Süresi dolmuş / yetkisiz CDN URL'si: kaynağı bir kez yeniden çöz
+                    if (!reResolveTried && he.code in EXPIRED_URL_CODES) {
+                        reResolveTried = true
+                        val newUrl = runCatching { reResolver?.invoke(current) }.getOrNull()
+                        if (!newUrl.isNullOrBlank() && newUrl != current.url) {
+                            current = current.copy(
+                                url = newUrl,
+                                originalName = FileNaming.originalNameFromUrl(newUrl) ?: current.originalName,
+                                error = null
+                            )
+                            mime = MediaStoreSaver.resolveMime(current.type, extOf(current.url))
+                            downloadsRepo.update(current)
+                            SoftErrorLogger.debug(TAG, "URL yeniden çözüldü: ${current.url.take(80)}")
+                            attempt-- // yeniden çözüm denemeyi tüketmesin
+                            continue
+                        }
+                    }
+                    // Geçici olmayan 4xx (404, 410 vb.) için tekrar denemek anlamsız
+                    if (!DownloadRetryPolicy.isRetryableHttp(he.code) && he.code != 403) break
+                    if (attempt < MAX_ATTEMPTS) delay(DownloadRetryPolicy.delayForAttempt(attempt))
                 } catch (e: Exception) {
                     lastError = e.message ?: e.javaClass.simpleName
-                    SoftErrorLogger.warn(TAG, "İndirme hatası (deneme $attempt) ${record.url.take(80)}", e)
-                    if (attempt < MAX_ATTEMPTS) delay(1200L * attempt)
+                    SoftErrorLogger.warn(TAG, "İndirme hatası (deneme $attempt) ${current.url.take(80)}", e)
+                    if (attempt < MAX_ATTEMPTS) delay(DownloadRetryPolicy.delayForAttempt(attempt))
                 }
             }
             if (!done) {
                 downloadsRepo.update(
-                    updated.copy(
+                    current.copy(
                         status = DownloadRecord.STATUS_FAILED,
                         error = lastError ?: "İndirme başarısız",
                         retryCount = record.retryCount + 1
@@ -222,6 +258,9 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             scope.launch { pump() }
         }
     }
+
+    /** Süresi dolmuş olabilecek CDN yanıtları: yeniden çözme denemesi yapılır. */
+    private val EXPIRED_URL_CODES = setOf(401, 403, 404, 410)
 
     /** Referer/çerez başlıklarıyla akış açar, ilerleme geri çağrısı yapar. */
     private fun openStream(
@@ -258,7 +297,7 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                 }
                 retry?.close()
             }
-            throw IllegalStateException("HTTP $code: medya sunucusu isteği reddetti")
+            throw HttpStatusException(code, "HTTP $code: medya sunucusu isteği reddetti")
         }
         return wrapStream(response, record, onProgress)
     }
@@ -407,6 +446,9 @@ class DownloadManagerEngine private constructor(private val app: Application) {
         scope.cancel()
     }
 }
+
+/** Medya sunucusunun başarısız HTTP yanıtı (yeniden deneme kararı durum koduna göre verilir). */
+class HttpStatusException(val code: Int, message: String) : IllegalStateException(message)
 
 /** İndirme kayıtları için dosya adlandırma yardımcıları. */
 object FileNaming {

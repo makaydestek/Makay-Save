@@ -804,8 +804,9 @@ internal object RedditParser {
                     ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
                     ?: post.get("media")?.takeIf { it.isJsonObject }?.asJsonObject
                         ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
+                // Yalnızca doğrudan dosya (fallback_url) kullanılır; hls_url parçalı bir
+                // playlist'tir, tek video dosyası gibi kaydedilemez (UNSUPPORTED_CONTENT).
                 val videoUrl = JsonWalker.firstString(redditVideo, listOf("fallback_url"))
-                    ?: JsonWalker.firstString(redditVideo, listOf("hls_url"))
                 if (videoUrl != null) {
                     items.add(
                         MediaItem(

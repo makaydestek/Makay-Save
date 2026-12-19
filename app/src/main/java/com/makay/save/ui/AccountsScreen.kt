@@ -79,7 +79,7 @@ fun AccountsScreen(
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ğŸ”—", style = MaterialTheme.typography.titleLarge)
+                        Text("🔗", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Bağlantı ile profil aç", fontWeight = FontWeight.SemiBold)

@@ -3,6 +3,40 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.10] - 2026-12-19
+
+### Düzeltilen
+- **İndirme yapılamamasının ana nedeni — yanlış "hesap bağlı" tespiti**: Instagram/Facebook gibi
+  platformlar anonim ziyaretçiye de `csrftoken`, `mid`, `ig_did` çerezlerini verir. Uygulama bu
+  çerezleri oturum sanıp hesabı **bağlı** gösteriyor, giriş ekranını atlıyor ve giriş duvarına
+  düşüyordu (boş sonuç → indirme yok). Yeni `SessionAuthPolicy` yalnızca gerçek kimlik doğrulama
+  çerezlerini (`sessionid`, `c_user`, `auth_token`, `sid_tt`, ...) oturum sayar; hem OkHttp çerez
+  kavanozu hem WebView çerezleri bu politikayla denetlenir.
+- **"Paylaşımdan otomatik indir" hiç çalışmıyordu** (`markOpenedFromShare()` hiç çağrılmıyordu):
+  `ACTION_SEND` ile gelen bağlantılar artık analiz sonrası otomatik indirilir; oturum gereken
+  akışta bayrak korunur ve giriş/gizli tarayıcı sonrası toplanan medya indirilir.
+- **Gizli tarayıcıda "bağlantıyı aç" butonu** platform ana sayfasını açıyordu; artık asıl bağlantıyı açar.
+- **Dil seçimi süreç yeniden başlayınca kayboluyordu**: `Lang.init()` uygulama başlangıcında çağrılır.
+- **Veri kaybı — atomik olmayan JSON yazımı**: `JsonFileStore` hedef dosyayı önce siliyordu; arada
+  çökme tüm kayıtları siliyordu. Artık `tmp` + `fsync` + atomik taşıma; önceki dosya `.bak`
+  olarak saklanır, bozuk dosya `.corrupt` olarak kopyalanıp yedekten kurtarılır.
+- **Şifreli depo yoksa oturumlar düz metne yazılıyordu**: Keystore açılamazsa `persist()` çerezleri
+  diske yazmaz; Ayarlar'da "Kullanılamıyor" uyarısı gösterilir.
+- **Kalite tercihi (Orta/Düşük) etkisizdi**: `applyQualitySelection` varyantlar arasından seçili
+  kaliteye en yakın URL'yi seçer (fotoğraf/video varyantları).
+- **Reddit HLS playlist'i tek video dosyası sanılıyordu**: yalnızca `fallback_url` kullanılır;
+  yalnızca `hls_url` varsa `UNSUPPORTED_CONTENT` tanılaması döner.
+- **İndirme tekrar politikası motora bağlandı**: 404/410 gibi geçici olmayan 4xx hataları artık
+  3 kez denenmez; süresi dolmuş CDN URL'si (401/403/404/410) için kaynak bir kez yeniden çözülüp
+  taze URL ile denenir (`DownloadManagerEngine.reResolver`).
+- **Güvenlik**: `usesCleartextTraffic` kapatıldı, HTTPS-only `network_security_config` eklendi.
+- **OTA**: FileProvider başarısızsa `Uri.fromFile` fallback'i yerine açık hata verilir.
+- Bozuk emoji karakterleri (3 ekran) düzeltildi.
+
+### Eklenen
+- `SessionAuthPolicyTest` (anonim çerezler oturum değildir), Reddit HLS yalnızca-playlist testi,
+  kalite varyantı seçimi testi — toplam 111 birim testi.
+
 ## [1.0.9] - 2026-12-18
 
 ### Düzeltilen

@@ -198,7 +198,7 @@ private fun DownloadRow(
                                 record.type == MediaType.VIDEO -> "▶"
                                 record.type == MediaType.AUDIO -> "♪"
                                 record.type == MediaType.GIF -> "GIF"
-                                else -> "ğŸ–¼"
+                                else -> "🖼"
                             },
                             style = MaterialTheme.typography.titleLarge
                         )

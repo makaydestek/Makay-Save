@@ -81,6 +81,19 @@ class MemoryCookieJar : CookieJar {
 
     fun hasCookies(platformId: String): Boolean = cookiesFor(platformId).isNotEmpty()
 
+    /**
+     * Gerçek oturum çerezi içeriyor mu? Anonim `csrftoken`/`mid` gibi çerezler oturum
+     * sayılmaz; aksi hâlde uygulama hesabı bağlı sanıp giriş ekranını atlar.
+     */
+    fun hasAuthCookies(platformId: String): Boolean {
+        val list = store[platformId] ?: return false
+        val now = System.currentTimeMillis()
+        synchronized(list) {
+            list.removeAll { it.expiresAt <= now }
+            return list.any { SessionAuthPolicy.isAuthCookie(platformId, it.name, it.value) }
+        }
+    }
+
     /** WebView çerezleriyle eşitlemek için: cookieManager'da olan bir domain'in çerezlerini import et. */
     fun importCookies(platformId: String, cookies: List<Cookie>) {
         val list = store.getOrPut(platformId) { mutableListOf() }
@@ -173,6 +186,12 @@ class SessionStore(context: Context) {
 
     /** Yeni çerezleri diske yazar. */
     fun persist(platformId: String) {
+        // Keystore açılamadıysa oturum çerezlerini düz metin olarak diske YAZMA.
+        // (SecureStorage düz SharedPreferences'e düşer; hassas oturumlar oraya yazılmamalı.)
+        if (!secure.isEncryptionAvailable) {
+            com.makay.save.util.SoftErrorLogger.warn("SessionStore", "Şifreli depo yok; oturum çerezleri diske yazılmadı")
+            return
+        }
         val serialized = cookies.cookiesFor(platformId).joinToString("\n")
         if (serialized.isEmpty()) {
             secure.remove(KEY_PREFIX + platformId)
@@ -204,7 +223,11 @@ class SessionStore(context: Context) {
         secure.remove(KEY_META)
     }
 
-    fun hasSession(platformId: String): Boolean = cookies.hasCookies(platformId)
+    /** Gerçek oturum (kimlik doğrulama çerezi) var mı? Anonim çerezler sayılmaz. */
+    fun hasSession(platformId: String): Boolean = cookies.hasAuthCookies(platformId)
+
+    /** Cihazda şifreli depo kullanılabiliyor mu? (Keystore açılamazsa oturumlar diske yazılmaz) */
+    val isEncryptionAvailable: Boolean get() = secure.isEncryptionAvailable
 
     fun lastConnectedAt(platformId: String): Long = secure.getLong(KEY_LAST_CONNECT + platformId, 0L)
 

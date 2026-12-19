@@ -20,45 +20,89 @@ import kotlin.concurrent.write
 
 /**
  * Dosya tabanlı, işlem-güvenli JSON deposu (Room'a alternatif hafif kalıcılık).
- * Tüm yazmalar atomik (temp dosya + rename) ve kilitlidir.
+ *
+ * Atomik yazma: veri önce `*.tmp` dosyasına yazılır ve `fsync` ile diske oturtulur;
+ * önceki sağlam dosya `*.bak` olarak saklanır; sonra tek adımda atomik taşıma yapılır.
+ * Okuamada bozulma olursa `*.bak` denenir, bozuk dosya `*.corrupt` olarak saklanır.
+ * (Eski sürüm önce hedefi silip sonra rename deniyordu; arada çökme tüm kayıtları siliyordu.)
  */
 class JsonFileStore<T>(
     context: Context,
     private val fileName: String,
     private val type: TypeToken<T>
 ) {
-    private val file = java.io.File(context.applicationContext.filesDir, fileName)
-    private val tmp = java.io.File(context.applicationContext.filesDir, "$fileName.tmp")
+    private val dir = context.applicationContext.filesDir
+    private val file = java.io.File(dir, fileName)
+    private val tmp = java.io.File(dir, "$fileName.tmp")
+    private val backup = java.io.File(dir, "$fileName.bak")
+    private val corrupt = java.io.File(dir, "$fileName.corrupt")
     private val gson = Gson()
     private val lock = ReentrantReadWriteLock()
 
     fun read(): T? = lock.read {
-        try {
-            if (!file.exists()) return@read null
-            val text = file.readText()
-            if (text.isBlank()) return@read null
+        val fromMain = readFrom(file)
+        if (fromMain != null) return@read fromMain
+        // Ana dosya yok/bozuk: yedekten kurtar
+        if (backup.exists()) {
+            val fromBackup = readFrom(backup)
+            if (fromBackup != null) {
+                SoftErrorLogger.warn("JsonFileStore", "$fileName bozuk; yedekten kurtarıldı")
+                return@read fromBackup
+            }
+        }
+        null
+    }
+
+    private fun readFrom(f: java.io.File): T? {
+        if (!f.exists()) return null
+        return try {
+            val text = f.readText()
+            if (text.isBlank()) return null
             gson.fromJson(text, type.type)
         } catch (e: Exception) {
-            SoftErrorLogger.warn("JsonFileStore", "$fileName okunamadı", e)
+            SoftErrorLogger.warn("JsonFileStore", "${f.name} okunamadı", e)
+            if (f == file) runCatching { f.copyTo(corrupt, overwrite = true) }
             null
         }
     }
 
     fun write(value: T) = lock.write {
         try {
-            if (!file.parentFile.exists()) file.parentFile?.mkdirs()
-            tmp.writeText(gson.toJson(value))
-            if (file.exists()) file.delete()
-            if (!tmp.renameTo(file)) {
-                file.writeText(gson.toJson(value))
-                tmp.delete()
+            if (!dir.exists()) dir.mkdirs()
+            val json = gson.toJson(value)
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
             }
+            // Önceki sağlam dosyayı yedekle (atomik taşımadan önce)
+            if (file.exists() && file.length() > 0) {
+                runCatching { file.copyTo(backup, overwrite = true) }
+            }
+            moveAtomically(tmp, file)
         } catch (e: Exception) {
             SoftErrorLogger.warn("JsonFileStore", "$fileName yazılamadı", e)
+            runCatching { tmp.delete() }
         }
     }
 
-    fun exists(): Boolean = file.exists()
+    private fun moveAtomically(src: java.io.File, dst: java.io.File) {
+        try {
+            java.nio.file.Files.move(
+                src.toPath(), dst.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+        } catch (e: Exception) {
+            // ATOMIC_MOVE desteklenmezse: renameTo (Android/Linux'te mevcut hedefin üzerine atomik taşır)
+            if (!src.renameTo(dst)) {
+                src.copyTo(dst, overwrite = true)
+                src.delete()
+            }
+        }
+    }
+
+    fun exists(): Boolean = file.exists() || backup.exists()
 }
 
 /** İndirme kayıtları deposu: kalıcı JSON dosyası + canlı StateFlow. */

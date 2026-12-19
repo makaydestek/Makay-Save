@@ -33,6 +33,8 @@ import com.makay.save.util.LinkUtils
 class MainActivity : FragmentActivity() {
 
     private var pendingLink by mutableStateOf<String?>(null)
+    /** Bağlantı paylaş menüsünden (ACTION_SEND) mi geldi? Otomatik indirme akışı için. */
+    private var pendingFromShare by mutableStateOf(false)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -68,7 +70,11 @@ class MainActivity : FragmentActivity() {
                         SaveApp(
                             vm = vm,
                             initialLink = pendingLink,
-                            onInitialLinkConsumed = { pendingLink = null }
+                            initialLinkFromShare = pendingFromShare,
+                            onInitialLinkConsumed = {
+                                pendingLink = null
+                                pendingFromShare = false
+                            }
                         )
                         com.makay.save.update.AppUpdateHost(
                             openFromNotification = _updateFromNotification.value,
@@ -104,6 +110,7 @@ class MainActivity : FragmentActivity() {
 
     private fun consumeIntent(intent: Intent?) {
         if (intent == null) return
+        val fromShare = intent.action == Intent.ACTION_SEND
         val link = when (intent.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -115,6 +122,7 @@ class MainActivity : FragmentActivity() {
         }
         if (!link.isNullOrBlank()) {
             pendingLink = link
+            pendingFromShare = fromShare
         }
     }
 

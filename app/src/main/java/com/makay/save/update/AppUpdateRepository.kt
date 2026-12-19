@@ -292,8 +292,9 @@ class AppUpdateRepository(context: Context) {
                 file
             )
         } catch (e: IllegalArgumentException) {
-            // FileProvider yapılandırması eşleşmedi: doğrudan content URI oluşturmayı dene
-            Uri.fromFile(file)
+            // FileProvider yapılandırması eşleşmedi. file:// URI Android N+ üzerinde
+            // FileUriExposedException'a yol açar; sessizce file://'ya düşmek yerine açık hata ver.
+            error("Kurulum dosyası paylaşılamadı (FileProvider yapılandırması eksik)")
         }
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
