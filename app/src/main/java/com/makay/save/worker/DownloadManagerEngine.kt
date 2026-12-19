@@ -497,6 +497,16 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                 }
                 throw java.io.IOException("İndirme tamamlanamadı ($actual/$total bayt)")
             }
+            // Boyut bilinmiyorsa (chunked) nihai dosya yine de alt sınırı aşmalı:
+            // logo/ikon boyutunda küçük bir görsel "medya" olarak kaydedilmesin.
+            if (total <= 0) {
+                MediaContentValidator.validateFinalSize(actual, record.type).let {
+                    if (!it.ok) {
+                        store.discard(record.id)
+                        throw MediaValidationException(it.reason!!)
+                    }
+                }
+            }
         } finally {
             runCatching { response.close() }
         }

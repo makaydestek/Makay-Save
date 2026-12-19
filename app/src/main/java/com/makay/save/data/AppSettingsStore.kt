@@ -303,7 +303,8 @@ class AppSettingsStore private constructor(context: Context) {
             saveOriginalName = secure.getBoolean(KEY_ORIGINAL_NAME, true),
             saveMetadata = secure.getBoolean(KEY_METADATA, true),
             firstLaunchDone = secure.getBoolean(KEY_FIRST_LAUNCH, false),
-            autoDownloadOnShare = secure.getBoolean(KEY_AUTO_SHARE, false)
+            autoDownloadOnShare = secure.getBoolean(KEY_AUTO_SHARE, false),
+            themeMode = secure.getString(KEY_THEME, SaveSettings.THEME_SYSTEM)
         )
     }
 
@@ -325,6 +326,7 @@ class AppSettingsStore private constructor(context: Context) {
         secure.saveBoolean(KEY_METADATA, s.saveMetadata)
         secure.saveBoolean(KEY_FIRST_LAUNCH, s.firstLaunchDone)
         secure.saveBoolean(KEY_AUTO_SHARE, s.autoDownloadOnShare)
+        secure.saveString(KEY_THEME, s.themeMode)
     }
 
     companion object {
@@ -337,6 +339,7 @@ class AppSettingsStore private constructor(context: Context) {
         private const val KEY_METADATA = "cfg_metadata"
         private const val KEY_FIRST_LAUNCH = "cfg_first_launch"
         private const val KEY_AUTO_SHARE = "cfg_auto_share"
+        private const val KEY_THEME = "cfg_theme"
 
         @Volatile
         private var instance: AppSettingsStore? = null

@@ -3,6 +3,26 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.15] - 2026-12-19
+
+### Eklenen (P3 — sıradaki tur)
+- **Tema seçimi**: Ayarlar → Uygulama → Tema (Sistem / Açık / Koyu); anında uygulanır,
+  tercih şifreli ayar deposunda saklanır (`SaveSettings.themeMode`).
+- **Bildirim izni yönlendirmesi**: Android 13+ bildirim izni verilmediyse Ayarlar'da
+  "Bildirimler kapalı" kartı çıkar ve sistem bildirim ayarlarına götürür.
+- **Chunked yanıt nihai boyut doğrulaması**: `Content-Length` olmayan yanıtlarda indirme
+  sonrası dosya boyutu alt sınırı denetlenir (`MediaContentValidator.validateFinalSize`);
+  logo/ikon boyutundaki küçük görseller medya olarak kaydedilmez.
+- **Pano tekrarı kalıcılığı**: Son otomatik yapıştırılan bağlantı `ui_state` tercihlerinde
+  tutulur; süreç yeniden başlasa da aynı eski pano içeriği tekrar çözülmez.
+- **Keystore kurtarma**: Şifreli depo açılamazsa (anahtar geçersizleşmesi / bozuk dosya)
+  şifreli dosya sıfırlanıp bir kez yeniden denenir; yine olmazsa düz depo + kullanıcı uyarısı.
+- **Oturum çerezi kapsamı daraltıldı**: Instagram oturum çerezleri yalnızca `instagram.com` /
+  `cdninstagram.com` alan adlarına yazılır (facebook/fbcdn kapsam dışı).
+- **Compose UI smoke testi** (`ComposeSmokeTest`, cihaz/emülatör) ve CI'da **elle tetiklenen
+  emülatör cihaz testi** işi (`workflow_dispatch` → `connectedDebugAndroidTest`).
+- Yeni testler: `validateFinalSize` senaryoları — toplam 155 birim testi.
+
 ## [1.0.14] - 2026-12-19
 
 ### Düzeltilen

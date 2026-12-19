@@ -67,12 +67,19 @@ data class SaveSettings(
     val saveMetadata: Boolean = true,
     val firstLaunchDone: Boolean = false,
     /** Paylaşılan linkle uygulama açıldığında analizden hemen sonra tüm medyayı indir. */
-    val autoDownloadOnShare: Boolean = false
+    val autoDownloadOnShare: Boolean = false,
+    /** Tema tercihi: "system" (sistem), "light" (açık), "dark" (koyu). */
+    val themeMode: String = THEME_SYSTEM
 ) {
     companion object {
         const val QUALITY_BEST = "best"
         const val QUALITY_MEDIUM = "medium"
         const val QUALITY_LOW = "low"
         val qualityOptions = listOf(QUALITY_BEST, QUALITY_MEDIUM, QUALITY_LOW)
+
+        const val THEME_SYSTEM = "system"
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
+        val themeOptions = listOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK)
     }
 }

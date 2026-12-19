@@ -139,4 +139,25 @@ class MediaContentValidatorTest {
         assertEquals(true, MediaContentValidator.validateMagicBytes(ByteArray(2), MediaType.VIDEO).ok)
         assertEquals(true, MediaContentValidator.validateMagicBytes(null, MediaType.AUDIO).ok)
     }
+    // ------------------------------------------------------------------
+    // Nihai boyut doğrulaması (chunked yanıtlar)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun finalSizeRejectsTinyChunkedImage() {
+        val v = MediaContentValidator.validateFinalSize(4_000, MediaType.PHOTO)
+        assertFalse(v.ok)
+        assertTrue(v.reason!!.contains("küçük"))
+    }
+
+    @Test
+    fun finalSizeAcceptsNormalImage() {
+        assertTrue(MediaContentValidator.validateFinalSize(120_000, MediaType.PHOTO).ok)
+        assertTrue(MediaContentValidator.validateFinalSize(3_000, MediaType.VIDEO).ok)
+    }
+
+    @Test
+    fun finalSizeRejectsTinyVideo() {
+        assertFalse(MediaContentValidator.validateFinalSize(500, MediaType.VIDEO).ok)
+    }
 }

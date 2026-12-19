@@ -304,6 +304,24 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     }
                     DividerLine()
                     SettingRow(
+                        title = loc("Tema", "Theme"),
+                        subtitle = loc("Sistem, açık veya koyu görünüm", "System, light or dark appearance")
+                    ) {
+                        val themeLabels = mapOf(
+                            SaveSettings.THEME_SYSTEM to loc("Sistem", "System"),
+                            SaveSettings.THEME_LIGHT to loc("Açık", "Light"),
+                            SaveSettings.THEME_DARK to loc("Koyu", "Dark")
+                        )
+                        SaveSettings.themeOptions.forEach { mode ->
+                            Pill(
+                                text = themeLabels[mode] ?: mode,
+                                selected = settings.themeMode == mode,
+                                onClick = { vm.updateSettings { it.copy(themeMode = mode) } }
+                            )
+                        }
+                    }
+                    DividerLine()
+                    SettingRow(
                         title = tr("Dil"),
                         subtitle = loc("Arayüz dili; değişiklik hemen uygulanır", "Interface language; applied immediately")
                     ) {
@@ -322,6 +340,10 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     }
                 }
             }
+        }
+
+        item {
+            NotificationPermissionCard(context)
         }
 
         item {
@@ -469,3 +491,35 @@ private fun Modifier.androidxClickable(onClick: () -> Unit): Modifier = this.cli
 
 
 
+
+
+/** Android 13+ bildirim izni reddedildiyse ayarlara yönlendiren kart. */
+@Composable
+private fun NotificationPermissionCard(context: android.content.Context) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+        context, android.Manifest.permission.POST_NOTIFICATIONS
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (granted) return
+    RoundedCard(contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(loc("Bildirimler kapalı", "Notifications are off"), fontWeight = FontWeight.SemiBold)
+                Text(
+                    loc("İndirme tamamlandığında bildirim almak için sistem ayarlarından izin verin.", "Allow notifications in system settings to get download-complete alerts."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = {
+                runCatching {
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }
+            }) { Text(loc("İzin ver", "Allow")) }
+        }
+    }
+}

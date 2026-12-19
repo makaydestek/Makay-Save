@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makay.save.ui.SaveApp
 import com.makay.save.ui.SaveViewModel
 import com.makay.save.ui.theme.MakaySaveTheme
@@ -57,16 +58,22 @@ class MainActivity : FragmentActivity() {
         consumeUpdateIntent(intent)
 
         setContent {
-            MakaySaveTheme {
+            val vm = ViewModelProvider(
+                this@MainActivity,
+                SaveViewModel.Factory(application)
+            )[SaveViewModel::class.java]
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val darkTheme = when (settings.themeMode) {
+                com.makay.save.data.model.SaveSettings.THEME_LIGHT -> false
+                com.makay.save.data.model.SaveSettings.THEME_DARK -> true
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            MakaySaveTheme(darkTheme = darkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        val vm = ViewModelProvider(
-                            this@MainActivity,
-                            SaveViewModel.Factory(application)
-                        )[SaveViewModel::class.java]
                         SaveApp(
                             vm = vm,
                             initialLink = pendingLink,

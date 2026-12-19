@@ -27,7 +27,9 @@ class MakaySaveApplication : Application() {
 
         /** Platform kimliğine göre oturum çerezi alan adları (alt alan adları dahil eşleşir). */
         private val SESSION_HOSTS: Map<String, List<String>> = mapOf(
-            "instagram" to listOf("instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net"),
+            // Instagram oturumu yalnızca Instagram alan adlarına yazılır; facebook/fbcdn
+            // çerezleri Facebook oturumuna aittir (kapsam genişletilmez).
+            "instagram" to listOf("instagram.com", "cdninstagram.com"),
             "tiktok" to listOf("tiktok.com", "tiktokv.com", "tiktokcdn.com", "byteoversea.com", "ibytedtos.com", "muscdn.com"),
             "facebook" to listOf("facebook.com", "fbcdn.net", "fbcdn.com", "fb.watch"),
             "twitter" to listOf("x.com", "twitter.com", "twimg.com", "t.co"),

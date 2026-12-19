@@ -76,23 +76,35 @@ class SecureStorage(context: Context) {
             if (initAttempted) return cachedEncrypted
             synchronized(this) {
                 if (initAttempted) return cachedEncrypted
-                cachedEncrypted = runCatching {
-                    val masterKey = MasterKey.Builder(context)
-                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                        .build()
-                    EncryptedSharedPreferences.create(
-                        context,
-                        ENCRYPTED_FILE,
-                        masterKey,
-                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                    )
-                }.onFailure { error ->
-                    SoftErrorLogger.warn(TAG, "EncryptedSharedPreferences açılamadı; düz depo kullanılacak", error)
-                }.getOrNull()
+                cachedEncrypted = createEncrypted(context)
+                if (cachedEncrypted == null) {
+                    // Anahtar geçersizleşmiş / dosya bozulmuş olabilir: şifreli dosyayı
+                    // sıfırlayıp bir kez daha dene (eski oturumlar kaybolur, ayarlar yeniden kurulur).
+                    runCatching {
+                        SoftErrorLogger.warn(TAG, "Şifreli depo açılamadı; sıfırlanıp yeniden denenecek")
+                        context.getSharedPreferences(ENCRYPTED_FILE, Context.MODE_PRIVATE).edit().clear().commit()
+                    }
+                    cachedEncrypted = createEncrypted(context)
+                }
+                if (cachedEncrypted == null) {
+                    SoftErrorLogger.warn(TAG, "EncryptedSharedPreferences açılamadı; düz depo kullanılacak")
+                }
                 initAttempted = true
                 return cachedEncrypted
             }
         }
+
+        private fun createEncrypted(context: Context): SharedPreferences? = runCatching {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                context,
+                ENCRYPTED_FILE,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }.getOrNull()
     }
 }

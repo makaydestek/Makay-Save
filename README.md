@@ -134,7 +134,7 @@ Böylece GitHub'da her zaman **yalnızca en son sürüm** (release + tag + `APK/
 gradlew testDebugUnitTest
 ```
 
-152 birim testi: bağlantı ayrıştırma (`LinkUtilsTest`), platform ayrıştırıcıları gerçekçi HTML/JSON
+155 birim testi: bağlantı ayrıştırma (`LinkUtilsTest`), platform ayrıştırıcıları gerçekçi HTML/JSON
 örnekleriyle (`ParsersTest`), çoklu platform örnek sağlık kontrolü (`ParserDiagnosticsTest`),
 ayrıştırma teşhisi (`ExtractionDiagnosticsTest`), JS çıkarıcı denetimleri (`WebExtractorScriptTest`),
 Instagram logo/ikon filtreleri (`InstagramLogoFilterTest`), oturum çerezi tespiti
@@ -142,7 +142,7 @@ Instagram logo/ikon filtreleri (`InstagramLogoFilterTest`), oturum çerezi tespi
 disk alanı kontrolü (`StoragePolicyTest`), çift indirme engeli (`DownloadDedupePolicyTest`),
 profil tarama politikası (`ProfileScanPolicyTest`), JSON şema sürümleme (`JsonStoreSchemaTest`),
 hata raporu maskeleme (`SupportBundleTest`), kayıt saklama (`DownloadRetentionPolicyTest`),
-platform sağlığı (`PlatformHealthPolicyTest`),
+platform sağlığı (`PlatformHealthPolicyTest`), nihai boyut doğrulaması (`MediaContentValidatorTest`),
 indirme içerik doğrulaması
 (`MediaContentValidatorTest`), indirme tekrar politikası (`DownloadRetryPolicyTest`),
 adlandırma/biçim (`FormatUtilsTest`),

@@ -133,6 +133,21 @@ object MediaContentValidator {
         return Verdict.PASS
     }
 
+    /**
+     * İndirme tamamlandıktan sonra nihai dosya boyutunu doğrular.
+     * Özellikle Content-Length göndermeyen (chunked) sunucularda küçük logo/ikon
+     * asset'lerinin medya sanılmasını engeller.
+     */
+    fun validateFinalSize(actualBytes: Long, expected: MediaType): Verdict {
+        val min = minBytesFor(expected)
+        if (actualBytes < min) {
+            return Verdict.fail(
+                "Dosya çok küçük (${actualBytes} bayt) — logo/ikon olabilir, medya kaydedilmedi"
+            )
+        }
+        return Verdict.PASS
+    }
+
     private fun minBytesFor(type: MediaType): Long = when (type) {
         MediaType.PHOTO -> MIN_IMAGE_BYTES
         else -> MIN_OTHER_BYTES
