@@ -188,8 +188,8 @@ class ParsersTest {
     }
 
     @Test
-    fun redditHlsOnlyIsNotReturnedAsSingleVideo() {
-        // fallback_url yoksa yalnızca hls_url (playlist) vardır; tek video dosyası gibi sunulmamalı
+    fun redditHlsOnlyReturnsHlsUrlHandledByDownloadEngine() {
+        // fallback_url yoksa hls_url (m3u8) döner; indirme motoru HLS segmentlerini birleştirir
         val json = """
         [{"kind":"Listing","data":{"children":[{"kind":"t3","data":{
           "title":"HLS","author":"redditor","permalink":"/r/test/comments/abc/title/",
@@ -198,7 +198,8 @@ class ParsersTest {
         }}]}}]
         """.trimIndent()
         val result = RedditParser.parse(json, link("https://www.reddit.com/r/test/comments/abc/title/"), "best")
-        assertTrue(result.none { it.type == MediaType.VIDEO })
+        val video = result.firstOrNull { it.type == MediaType.VIDEO }
+        assertTrue(video != null && video.url.contains("HLS.m3u8"))
     }
 
     @Test

@@ -352,8 +352,23 @@ class DownloadManagerEngine private constructor(private val app: Application) {
         val meta = if (savedMeta != null && savedMeta.url == record.url) savedMeta else null
         val existing = if (partial.isFile) partial.length() else 0L
 
+        // HLS (m3u8) yayını: segmentleri sırayla indirip tek dosyada birleştir
+        if (record.url.contains(".m3u8", ignoreCase = true)) {
+            downloadHlsToPart(record, store, partial, onProgress)
+            return
+        }
+
         val requestedOffset = if (meta != null && existing > 0) existing else 0L
         if (requestedOffset == 0L && partial.exists()) partial.delete()
+
+        // Büyük dosyalarda çoklu bağlantılı (paralel) indirme; başarısız olursa tek akışa düş
+        if (requestedOffset == 0L) {
+            val parallelDone = runCatching { tryParallelDownload(record, store, partial, onProgress) }.getOrElse { e ->
+                if (e is MediaValidationException) throw e
+                false
+            }
+            if (parallelDone) return
+        }
 
         val referer = record.permalink ?: record.sourceUrl ?: record.platform.webOrigin
         val builder = Request.Builder()
@@ -400,6 +415,217 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             runCatching { response.close() }
             throw e
         }
+    }
+
+    /** Medya isteği için ortak başlıklar (UA, Referer, Instagram app id). */
+    private fun mediaRequestBuilder(record: DownloadRecord, url: String = record.url): Request.Builder {
+        val referer = record.permalink ?: record.sourceUrl ?: record.platform.webOrigin
+        return Request.Builder()
+            .url(url)
+            .header("User-Agent", Http.MOBILE_UA)
+            .header("Accept", "*/*")
+            .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
+            .apply {
+                if (referer.isNotEmpty()) header("Referer", referer)
+                if (record.platform == SocialPlatform.INSTAGRAM) {
+                    header("X-IG-App-ID", "936619743392459")
+                }
+            }
+    }
+
+    /**
+     * Çoklu bağlantılı (paralel) parça indirme: sunucu aralık (Range/206) destekliyorsa ve
+     * dosya büyükse dosya [ParallelDownloadPolicy] ile parçalara bölünüp eşzamanlı indirilir.
+     * Herhangi bir sorunda `.part` silinir ve `false` dönülür → çağıran tek akışla devam eder.
+     */
+    private fun tryParallelDownload(
+        record: DownloadRecord,
+        store: PartialDownloadStore,
+        partial: java.io.File,
+        onProgress: (Long, Long) -> Unit
+    ): Boolean {
+        // Önce 64 baytlık aralık isteğiyle sunucunun aralık desteği ve toplam boyut öğrenilir
+        val probeReq = mediaRequestBuilder(record).header("Range", "bytes=0-63").build()
+        val probe = openDownloadResponse(probeReq)
+        val total: Long
+        val etag: String?
+        val lastModified: String?
+        val head = ByteArray(64)
+        var headLen = 0
+        try {
+            if (probe.code != 206) return false
+            val cr = probe.header("Content-Range")
+            total = ResumePolicy.parseTotalFromContentRange(cr) ?: return false
+            if (!ParallelDownloadPolicy.shouldParallel(total, 0L, supportsRanges = true)) return false
+            MediaContentValidator.validateHeaders(probe.header("Content-Type"), total, record.type).let {
+                if (!it.ok) throw MediaValidationException(it.reason!!)
+            }
+            etag = probe.header("ETag")
+            lastModified = probe.header("Last-Modified")
+            val body = probe.body
+            if (body != null) {
+                body.byteStream().use { inp ->
+                    var n = inp.read(head, 0, head.size)
+                    while (n > 0 && headLen < head.size) {
+                        headLen += n
+                        n = inp.read(head, headLen, head.size - headLen)
+                    }
+                }
+            }
+        } finally {
+            runCatching { probe.close() }
+        }
+        MediaContentValidator.validateMagicBytes(if (headLen > 0) head.copyOf(headLen) else null, record.type).let {
+            if (!it.ok) throw MediaValidationException(it.reason!!)
+        }
+
+        val parts = ParallelDownloadPolicy.parts(total)
+        if (parts.size <= 1) return false
+
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(parts.size)
+        try {
+            partial.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            val raf = java.io.RandomAccessFile(partial, "rw")
+            try {
+                raf.setLength(total)
+                val done = java.util.concurrent.atomic.AtomicLong(0L)
+                val lastReport = java.util.concurrent.atomic.AtomicLong(0L)
+                val futures = parts.map { range ->
+                    executor.submit {
+                        val req = mediaRequestBuilder(record)
+                            .header("Range", ParallelDownloadPolicy.rangeHeader(range))
+                            .build()
+                        val resp = openDownloadResponse(req)
+                        resp.use { r ->
+                            if (r.code != 206) throw java.io.IOException("Parçalı indirme HTTP ${r.code}")
+                            val b = r.body ?: throw java.io.IOException("Boş parça gövdesi")
+                            b.byteStream().use { inp ->
+                                var pos = range.first
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    val n = inp.read(buf)
+                                    if (n < 0) break
+                                    synchronized(raf) {
+                                        raf.seek(pos)
+                                        raf.write(buf, 0, n)
+                                    }
+                                    pos += n
+                                    val totalRead = done.addAndGet(n.toLong())
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastReport.get() > 150L) {
+                                        lastReport.set(now)
+                                        onProgress(totalRead, total)
+                                    }
+                                }
+                                if (pos != range.last + 1) throw java.io.IOException("Eksik parça")
+                            }
+                        }
+                    }
+                }
+                futures.forEach { it.get() }
+            } finally {
+                runCatching { raf.close() }
+            }
+        } catch (e: Exception) {
+            executor.shutdownNow()
+            runCatching { partial.delete() }
+            return false
+        } finally {
+            runCatching { executor.shutdown() }
+        }
+
+        val actual = partial.length()
+        if (actual != total) {
+            runCatching { partial.delete() }
+            return false
+        }
+        MediaContentValidator.validateFinalSize(actual, record.type).let {
+            if (!it.ok) {
+                runCatching { partial.delete() }
+                throw MediaValidationException(it.reason!!)
+            }
+        }
+        store.writeMeta(record.id, PartialDownloadStore.Meta(record.url, etag, lastModified, total))
+        onProgress(total, total)
+        return true
+    }
+
+    /**
+     * HLS (m3u8) yayınını indirir: master listeden en yüksek bant genişlikli varyant seçilir,
+     * varsa init bölümü (`EXT-X-MAP`) ve tüm segmentler sırayla tek `.part` dosyasına yazılır.
+     * Canlı yayınlar (ENDLIST yok) tek dosya olarak kaydedilemez → desteklenmiyor hatası.
+     */
+    private fun downloadHlsToPart(
+        record: DownloadRecord,
+        store: PartialDownloadStore,
+        partial: java.io.File,
+        onProgress: (Long, Long) -> Unit
+    ) {
+        if (partial.exists()) partial.delete()
+        fun fetchText(url: String): String {
+            val resp = openDownloadResponse(mediaRequestBuilder(record, url).build())
+            resp.use { r ->
+                if (!r.isSuccessful) throw HttpStatusException(r.code, "HLS listesi HTTP ${r.code}")
+                return r.body?.string() ?: throw IllegalStateException("HLS listesi boş")
+            }
+        }
+
+        val first = fetchText(record.url)
+        var media = HlsPlaylist.parse(first, record.url)
+            ?: throw MediaValidationException("HLS çalma listesi okunamadı")
+        if (media.isMaster) {
+            val best = media.variants.maxByOrNull { it.bandwidth }
+                ?: throw MediaValidationException("HLS varyantı bulunamadı")
+            val variantText = fetchText(best.url)
+            media = HlsPlaylist.parse(variantText, best.url)
+                ?: throw MediaValidationException("HLS medya listesi okunamadı")
+        }
+        if (media.isMaster || media.segments.isEmpty()) {
+            throw MediaValidationException("HLS segmentleri bulunamadı")
+        }
+        if (media.isLive) {
+            throw MediaValidationException("Canlı yayın tek dosya olarak kaydedilemez")
+        }
+
+        val urls = listOfNotNull(media.initUrl) + media.segments
+        partial.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        var written = 0L
+        var idx = 0
+        java.io.FileOutputStream(partial, false).use { out ->
+            for (u in urls) {
+                val resp = openDownloadResponse(mediaRequestBuilder(record, u).build())
+                resp.use { r ->
+                    if (!r.isSuccessful) throw HttpStatusException(r.code, "HLS segment HTTP ${r.code}")
+                    val body = r.body ?: throw IllegalStateException("Boş segment")
+                    body.byteStream().use { inp -> written += inp.copyTo(out, 64 * 1024) }
+                }
+                idx++
+                onProgress(idx.toLong(), urls.size.toLong())
+            }
+            out.flush()
+            runCatching { out.fd.sync() }
+        }
+        val head = runCatching {
+            partial.inputStream().use { inp ->
+                val buf = ByteArray(64)
+                val n = inp.read(buf)
+                if (n > 0) buf.copyOf(n) else null
+            }
+        }.getOrNull()
+        MediaContentValidator.validateMagicBytes(head, record.type).let {
+            if (!it.ok) {
+                store.discard(record.id)
+                throw MediaValidationException(it.reason!!)
+            }
+        }
+        MediaContentValidator.validateFinalSize(written, record.type).let {
+            if (!it.ok) {
+                store.discard(record.id)
+                throw MediaValidationException(it.reason!!)
+            }
+        }
+        // HLS tek dosya olarak birleştirildi; kaldığı yerden devam (Range) desteklenmez
+        onProgress(written, written)
     }
 
     /** Açık HTTP yanıtını `.part` dosyasına işler (206 ise ekler, 200 ise baştan yazar). */

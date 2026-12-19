@@ -33,4 +33,12 @@ class AppUpdateShaGateTest {
         assertEquals("1.2.3", AppUpdateRepository.normalizeVersion(" v1.2.3 "))
         assertEquals("1.2.3", AppUpdateRepository.normalizeVersion("V1.2.3"))
     }
+
+    @Test
+    fun criticalMarkerInReleaseNotesForcesUpdate() {
+        org.junit.Assert.assertTrue(AppUpdateRepository.isCriticalNotes("Düzeltmeler\n[ZORUNLU] güvenlik yaması"))
+        org.junit.Assert.assertTrue(AppUpdateRepository.isCriticalNotes("[critical] mandatory"))
+        org.junit.Assert.assertFalse(AppUpdateRepository.isCriticalNotes("Normal sürüm notları"))
+        org.junit.Assert.assertFalse(AppUpdateRepository.isCriticalNotes(null))
+    }
 }

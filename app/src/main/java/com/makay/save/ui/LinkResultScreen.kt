@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +48,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import com.makay.save.data.model.MediaItem
 import com.makay.save.data.model.MediaType
 import com.makay.save.data.model.SocialPlatform
@@ -192,30 +197,17 @@ fun LinkResultScreen(
                         }
                     }
 
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (isProfileListing) {
-                            item {
-                                RoundedCard(contentPadding = PaddingValues(10.dp)) {
-                                    Text(
-                                        loc("Her öğe bir gönderi bağlantısıdır. İndirmek için gönderinin içinde \"medyayı seç\" adımına geçeceksiniz — tek tek ya da toplu seçim yapabilirsiniz.", "Each item is a post link. To download, open the post and pick media — one by one or in bulk."),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        items(visible, key = { it.id }) { item ->
-                            if (isProfileListing) {
-                                ProfilePostCard(
-                                    item = item,
-                                    selected = item.id in state.selectedIds,
-                                    onClick = { onOpenWebBrowse(item.permalink ?: item.url) }
-                                )
-                            } else {
+                    val wideScreen = LocalConfiguration.current.screenWidthDp >= 600
+                    if (wideScreen && !isProfileListing) {
+                        // Geniş ekran (tablet / yatay telefon): medya kartları uyarlanabilir ızgarada
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(260.dp),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            gridItems(visible, key = { it.id }) { item ->
                                 MediaItemCard(
                                     item = item,
                                     selected = item.id in state.selectedIds,
@@ -226,18 +218,56 @@ fun LinkResultScreen(
                                     }
                                 )
                             }
+                            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
                         }
-                        if (isProfileListing) {
-                            item {
-                                SecondaryButton(
-                                    text = loc("Profili tara (otomatik kaydır → tüm gönderiler)", "Scan profile (auto-scroll → all posts)"),
-                                    icon = AppIcons.Public,
-                                    onClick = { onScanProfile(result.sourceUrl, result.platform.id) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (isProfileListing) {
+                                item {
+                                    RoundedCard(contentPadding = PaddingValues(10.dp)) {
+                                        Text(
+                                            loc("Her öğe bir gönderi bağlantısıdır. İndirmek için gönderinin içinde \"medyayı seç\" adımına geçeceksiniz — tek tek ya da toplu seçim yapabilirsiniz.", "Each item is a post link. To download, open the post and pick media — one by one or in bulk."),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
+                            items(visible, key = { it.id }) { item ->
+                                if (isProfileListing) {
+                                    ProfilePostCard(
+                                        item = item,
+                                        selected = item.id in state.selectedIds,
+                                        onClick = { onOpenWebBrowse(item.permalink ?: item.url) }
+                                    )
+                                } else {
+                                    MediaItemCard(
+                                        item = item,
+                                        selected = item.id in state.selectedIds,
+                                        onToggleSelect = { vm.toggleSelect(item.id) },
+                                        onOpen = { onOpenViewer(item.id) },
+                                        onSelectVariant = { variant ->
+                                            vm.selectVariantFor(item.id, variant)
+                                        }
+                                    )
+                                }
+                            }
+                            if (isProfileListing && result.platform != SocialPlatform.YOUTUBE) {
+                                item {
+                                    SecondaryButton(
+                                        text = loc("Profili tara (otomatik kaydır → tüm gönderiler)", "Scan profile (auto-scroll → all posts)"),
+                                        icon = AppIcons.Public,
+                                        onClick = { onScanProfile(result.sourceUrl, result.platform.id) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            item { Spacer(Modifier.height(80.dp)) }
                         }
-                        item { Spacer(Modifier.height(80.dp)) }
                     }
 
                     // Alt indirme çubuğu

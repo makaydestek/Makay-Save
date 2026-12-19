@@ -40,14 +40,17 @@ jobs:
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
 
-      - name: Birim testleri
-        run: ./gradlew testDebugUnitTest lintDebug --console=plain
+      - name: Birim testleri + kapsam + lint
+        run: ./gradlew testDebugUnitTest lintDebug jacocoTestReport --console=plain
 
       - name: Debug APK derle
         run: ./gradlew assembleDebug --console=plain
 
       - name: Release derleme doğrulaması (imzasız)
         run: ./gradlew compileReleaseKotlin --console=plain
+
+      - name: R8 küçültme doğrulaması (release, imzasız)
+        run: ./gradlew :app:minifyReleaseWithR8 --console=plain
 
       - name: Test raporlarını yükle
         if: always()
@@ -57,6 +60,7 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest
             app/build/reports/lint-results-debug.html
+            app/build/reports/jacoco/jacocoTestReport
           if-no-files-found: ignore
 
       - name: Debug APK'yı yükle

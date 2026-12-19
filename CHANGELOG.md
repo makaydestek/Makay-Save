@@ -3,6 +3,39 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.16] - 2026-12-19
+
+### Eklenen
+- **HLS (m3u8) akış desteği**: `HlsPlaylist` master/medya listelerini ayrıştırır (en yüksek
+  bant genişlikli varyant, `EXT-X-MAP` init bölümü, segment listesi). İndirme motoru m3u8
+  URL'lerini segment segment indirip tek dosyada birleştirir; canlı yayınlar (ENDLIST yok)
+  "desteklenmiyor" olarak reddedilir. Reddit'te `fallback_url` yoksa `hls_url` yeniden kullanılır.
+- **Çoklu bağlantılı (paralel) parça indirme**: `ParallelDownloadPolicy` — 4 MB üzeri dosyalar
+  sunucu Range/206 destekliyorsa 4 parçaya bölünüp eşzamanlı indirilir; herhangi bir sorunda
+  tek akışa düşülür. Kalan parça sayımı, boyut ve magic-byte doğrulaması korunur.
+- **Profil / oynatma listesi toplu indirme**: Profil listesinde "İndir"/"Tümü" artık gönderi
+  bağlantılarını çözer ve medyalarını kuyruğa ekler (`downloadProfilePosts`).
+- **YouTube oynatma listeleri**: `playlist?list=...` bağlantıları videoların listesine çözülür;
+  seçilen/tüm videolar toplu indirilebilir.
+- **Zorunlu güncelleme kanalı**: GitHub Release notlarında `[ZORUNLU]` / `[CRITICAL]` işareti
+  varsa güncelleme diyaloğu kapatılamaz (`AvailableUpdate.critical`).
+- **Çoklu paylaşım (`ACTION_SEND_MULTIPLE`)**: Birden fazla metin paylaşıldığında ilk bağlantı işlenir.
+- **Geniş ekran (tablet / yatay) düzeni**: Bağlantı sonucu medya kartları 600dp+ genişlikte
+  uyarlanabilir ızgarada (LazyVerticalGrid) gösterilir.
+- **`nextCursor()` gerçek uygulama**: `ScraperRepository.extractNextCursor` sayfa kaynağından
+  `end_cursor` / `next_max_id` / `max_id` imlecini çıkarır; `nextCursor(url)` sayfayı çekip imleci döner.
+
+### Test / CI sertleştirme
+- **Dependabot** yapılandırması (Gradle + GitHub Actions, haftalık).
+- **Jacoco kapsam raporu** (`jacocoTestReport`) ve CI'da kapsam + **R8 küçültme doğrulaması**
+  (`minifyReleaseWithR8`) adımları.
+- **Lint kapısı**: mevcut uyarılar `app/lint-baseline.xml` ile kabul edilir; yeni uyarılar
+  `warningsAsErrors=true` ile derlemeyi kırar.
+- Yeni testler: `NetworkErrorHandlingTest` (HTTP 401/407/410/500/503, boş/bozuk gövdeler,
+  platform teşhisleri, JSON kaçışları), `ParallelAndHlsTest`, `CursorAndPlaylistTest`,
+  zorunlu güncelleme işareti testi — toplam **177 birim testi**.
+- `docs/STORE-LISTING.md` (TR/EN mağaza metinleri, sürüm notu şablonu, görsel gereksinimleri).
+
 ## [1.0.15] - 2026-12-19
 
 ### Eklenen (P3 — sıradaki tur)

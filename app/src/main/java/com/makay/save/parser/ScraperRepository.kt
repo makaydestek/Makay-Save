@@ -265,6 +265,10 @@ class ScraperRepository {
     // ---------------------------------------------------------------------
 
     private fun resolveYouTube(link: ParsedLink, quality: String): MediaExtractionResult {
+        // Oynatma listesi (playlist?list=...) → video bağlantıları listesi
+        if (link.kind == LinkKind.PROFILE && link.url.contains("list=")) {
+            return resolveYouTubePlaylist(link)
+        }
         val videoId = link.shortcode ?: run {
             val uri = runCatching { java.net.URI(link.url) }.getOrNull()
             uri?.query?.split('&')?.firstOrNull { it.startsWith("v=") }?.substringAfter("v=")
@@ -286,6 +290,36 @@ class ScraperRepository {
             items = items,
             username = link.username,
             caption = items.firstOrNull()?.caption
+        )
+    }
+
+    /** YouTube oynatma listesini (playlist) video bağlantıları listesine çevirir. */
+    private fun resolveYouTubePlaylist(link: ParsedLink): MediaExtractionResult {
+        val html = fetchHtml(link.url, mobile = false, platformId = "youtube")
+            ?: return failure(link, platform = SocialPlatform.YOUTUBE, platformId = "youtube")
+        val ids = Regex("\"videoId\"\\s*:\\s*\"([A-Za-z0-9_-]{11})\"")
+            .findAll(html).map { it.groupValues[1] }.distinct().take(100).toList()
+        val items = ids.map { id ->
+            MediaItem(
+                id = "youtube_pl_$id",
+                platform = SocialPlatform.YOUTUBE,
+                type = MediaType.VIDEO,
+                url = "https://www.youtube.com/watch?v=$id",
+                thumbnailUrl = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                caption = null,
+                username = link.username,
+                shortcode = id,
+                permalink = "https://www.youtube.com/watch?v=$id"
+            )
+        }
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.YOUTUBE, platformId = "youtube", html = html)
+        return MediaExtractionResult(
+            sourceUrl = link.url,
+            platform = SocialPlatform.YOUTUBE,
+            kind = LinkKind.PROFILE,
+            items = items,
+            username = link.username,
+            caption = null
         )
     }
 
@@ -328,21 +362,7 @@ class ScraperRepository {
         val html = text ?: fetchHtml(link.url, platformId = "reddit")
         if (html == null) return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit")
         val items = RedditParser.parse(html, link, quality)
-        if (items.isEmpty()) {
-            // Yalnızca HLS playlist'i (hls_url) varsa tek dosya olarak kaydedilemez
-            if (html.contains("hls_url")) {
-                return MediaExtractionResult(
-                    sourceUrl = link.url,
-                    platform = SocialPlatform.REDDIT,
-                    kind = link.kind,
-                    items = emptyList(),
-                    username = link.username,
-                    errorMessage = ExtractionProblem.UNSUPPORTED_CONTENT.userMessage,
-                    problemCode = ExtractionProblem.UNSUPPORTED_CONTENT.name
-                )
-            }
-            return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit", html = html)
-        }
+        if (items.isEmpty()) return failure(link, platform = SocialPlatform.REDDIT, platformId = "reddit", html = html)
         return MediaExtractionResult(link.url, SocialPlatform.REDDIT, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 
@@ -494,13 +514,36 @@ class ScraperRepository {
     }
 
     /**
-     * Profil sayfasında "daha fazla yükle" (cursor) için sonraki sayfayı çeker.
-     * Şu an ilk sayfa birleştirilir; ek sayfalar WebView sonsuz kaydırma ile gelir.
+     * Profil sayfasındaki "daha fazla yükle" imlecini (cursor / max_id) sayfa kaynağından çıkarır.
+     * WebView sonsuz kaydırma yedek yol olarak kalır; bu imleç API tabanlı sayfalama için kullanılır.
      */
-    fun nextCursor(url: String): String? = null
+    fun nextCursor(url: String): String? {
+        val platform = LinkUtils.parseLink(url).platform
+        val html = fetchHtml(url, platformId = platform.id.takeIf { !platform.isGeneric }) ?: return null
+        return extractNextCursor(html)
+    }
 
     companion object {
         private val decodeRegex = Regex("""%([0-9A-Fa-f]{2})""")
+
+        /**
+         * Sayfa kaynağındaki sonraki sayfa imlecini bulur (`end_cursor`, `next_max_id`, `max_id`).
+         * JSON kaçışları çözülür; yoksa null döner.
+         */
+        fun extractNextCursor(html: String?): String? {
+            if (html.isNullOrBlank()) return null
+            val patterns = listOf(
+                Regex("\"end_cursor\"\\s*:\\s*\"([^\"]+)\""),
+                Regex("\"next_max_id\"\\s*:\\s*\"([^\"]+)\""),
+                Regex("\"max_id\"\\s*:\\s*\"([^\"]+)\"")
+            )
+            for (rx in patterns) {
+                val m = rx.find(html) ?: continue
+                val cursor = unescapeJsonString(m.groupValues[1]).trim()
+                if (cursor.isNotEmpty() && cursor != "null") return cursor
+            }
+            return null
+        }
 
         fun decodeUriComponent(value: String): String =
             runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)

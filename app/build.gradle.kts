@@ -1,9 +1,12 @@
 import java.util.Properties
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("jacoco")
 }
 
 // Tek surum kaynagi: proje kokundeki VERSION.txt (ornek: 1.0.0)
@@ -96,7 +99,9 @@ android {
     lint {
         checkReleaseBuilds = true
         abortOnError = true
-        warningsAsErrors = false
+        // Mevcut uyarılar baseline'da kabul edilir; YENİ uyarılar derlemeyi kırar (kapı).
+        baseline = file("lint-baseline.xml")
+        warningsAsErrors = true
     }
 
     packaging {
@@ -227,6 +232,39 @@ afterEvaluate {
             "packageRelease: uretim keystore zorunlu (debug imza fallback kaldirildi)."
         }
     }
+}
+
+// Birim test kapsamı (Jacoco): ./gradlew :app:jacocoTestReport → app/build/reports/jacoco/
+tasks.withType<Test>().configureEach {
+    configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+tasks.register<JacocoReport>("jacocoTestReport") {
+    group = "verification"
+    description = "Birim test kapsam raporu (HTML + XML)"
+    dependsOn("testDebugUnitTest")
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+    val debugClasses = layout.buildDirectory.dir("tmp/kotlin-classes/debug")
+    classDirectories.setFrom(
+        files(fileTree(debugClasses) {
+            exclude(
+                "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+                "**/*\$ComposableSingletons*.*", "**/*\$lambda\$*.*"
+            )
+        })
+    )
+    sourceDirectories.setFrom(files("$projectDir/src/main/java"))
+    executionData.setFrom(
+        files(fileTree(layout.buildDirectory) {
+            include("jacoco/testDebugUnitTest.exec")
+            include("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec")
+        })
+    )
 }
 
 dependencies {

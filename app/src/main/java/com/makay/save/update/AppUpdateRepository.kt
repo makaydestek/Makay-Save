@@ -96,17 +96,19 @@ class AppUpdateRepository(context: Context) {
             )
         }
 
+        val notes = cleanReleaseNotes(release)
         return AvailableUpdate(
             tag = tag,
             versionName = versionName,
             apkUrl = apkUrl,
             apkName = apkName,
-            releaseNotes = cleanReleaseNotes(release),
+            releaseNotes = notes,
             htmlUrl = release.optString("html_url", "https://github.com/$owner/$repo/releases/latest")
                 .takeIf { it.isNotBlank() && it != "null" }
                 ?: "https://github.com/$owner/$repo/releases/latest",
             expectedSha256 = expectedSha,
-            expectedSizeBytes = apkSize.takeIf { it > 0 }
+            expectedSizeBytes = apkSize.takeIf { it > 0 },
+            critical = isCriticalNotes(notes)
         )
     }
 
@@ -417,6 +419,12 @@ class AppUpdateRepository(context: Context) {
         const val EXTRA_UPDATE_TAG = "app_update_tag"
         private const val PREFS = "app_update"
         private const val KEY_LAST_CHECK_MS = "last_check_ms"
+
+        /** Zorunlu güncelleme işareti: release notlarında [ZORUNLU] veya [CRITICAL]. */
+        fun isCriticalNotes(notes: String?): Boolean {
+            val n = notes ?: return false
+            return n.contains("[ZORUNLU]", ignoreCase = true) || n.contains("[CRITICAL]", ignoreCase = true)
+        }
 
         fun normalizeVersion(raw: String): String =
             raw.trim().removePrefix("v").removePrefix("V").trim()

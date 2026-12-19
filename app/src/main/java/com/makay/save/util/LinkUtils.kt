@@ -234,6 +234,13 @@ object LinkUtils {
     private fun parseYouTube(url: String, segments: List<String>, host: String): ParsedLink {
         val first = segments.firstOrNull()?.lowercase().orEmpty()
         val second = segments.getOrNull(1)
+        // Oynatma listesi: list= parametresi var ve tek video (v=) yok → profil listesi gibi gösterilir
+        val queryParts = runCatching { URI(url).rawQuery }.getOrNull()?.split('&').orEmpty()
+        val listId = queryParts.firstOrNull { it.startsWith("list=") }?.substringAfter("list=")
+        val hasVideo = queryParts.any { it.startsWith("v=") }
+        if (!listId.isNullOrBlank() && !hasVideo) {
+            return ParsedLink(url, SocialPlatform.YOUTUBE, LinkKind.PROFILE, shortcode = listId)
+        }
         return when {
             host == "youtu.be" -> ParsedLink(url, SocialPlatform.YOUTUBE, LinkKind.VIDEO, shortcode = first)
             first == "shorts" -> ParsedLink(url, SocialPlatform.YOUTUBE, LinkKind.SHORT, shortcode = second)

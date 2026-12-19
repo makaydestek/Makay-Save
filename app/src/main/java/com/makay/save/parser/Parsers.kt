@@ -804,9 +804,10 @@ internal object RedditParser {
                     ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
                     ?: post.get("media")?.takeIf { it.isJsonObject }?.asJsonObject
                         ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
-                // Yalnızca doğrudan dosya (fallback_url) kullanılır; hls_url parçalı bir
-                // playlist'tir, tek video dosyası gibi kaydedilemez (UNSUPPORTED_CONTENT).
+                // Doğrudan dosya (fallback_url) yoksa HLS listesi (hls_url) kullanılır;
+                // indirme motoru m3u8 segmentlerini birleştirip tek dosyaya kaydeder.
                 val videoUrl = JsonWalker.firstString(redditVideo, listOf("fallback_url"))
+                    ?: JsonWalker.firstString(redditVideo, listOf("hls_url"))
                 if (videoUrl != null) {
                     items.add(
                         MediaItem(

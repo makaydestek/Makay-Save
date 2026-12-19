@@ -90,7 +90,7 @@ fun AppUpdateHost(
         val update = state.available!!
         AlertDialog(
             onDismissRequest = {
-                if (!state.downloading) viewModel.dismissDialog(postpone = true)
+                if (!state.downloading && !update.critical) viewModel.dismissDialog(postpone = true)
             },
             title = { Text("Yeni sürüm: ${update.versionName}") },
             text = {
@@ -102,7 +102,8 @@ fun AppUpdateHost(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Uygulamayı güncellemek ister misiniz?",
+                        if (update.critical) "Bu güncelleme zorunludur. Devam etmek için güncelleyin."
+                        else "Uygulamayı güncellemek ister misiniz?",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
@@ -142,10 +143,14 @@ fun AppUpdateHost(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { viewModel.dismissDialog(postpone = true) },
-                    enabled = !state.downloading
-                ) { Text("Ertele") }
+                if (update.critical) {
+                    TextButton(onClick = {}, enabled = false) { Text("Ertele") }
+                } else {
+                    TextButton(
+                        onClick = { viewModel.dismissDialog(postpone = true) },
+                        enabled = !state.downloading
+                    ) { Text("Ertele") }
+                }
             }
         )
     }

@@ -117,11 +117,17 @@ class MainActivity : FragmentActivity() {
 
     private fun consumeIntent(intent: Intent?) {
         if (intent == null) return
-        val fromShare = intent.action == Intent.ACTION_SEND
+        val fromShare = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
         val link = when (intent.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 LinkUtils.extractFirstUrl(text)
+                    ?: LinkUtils.extractFirstUrl(intent.getStringExtra(Intent.EXTRA_SUBJECT))
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                // Çoklu paylaşım: metin listesindeki ilk bağlantı alınır
+                val texts = intent.getStringArrayListExtra(Intent.EXTRA_TEXT)
+                texts?.firstNotNullOfOrNull { LinkUtils.extractFirstUrl(it) }
                     ?: LinkUtils.extractFirstUrl(intent.getStringExtra(Intent.EXTRA_SUBJECT))
             }
             Intent.ACTION_VIEW -> intent.dataString ?: intent.data?.toString()

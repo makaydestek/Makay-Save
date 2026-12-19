@@ -38,6 +38,10 @@ Bu belge MakaySave'in Google Play'e yüklenmesi için gereken adımları ve mevc
 5. **Ağ güvenliği:** `usesCleartextTraffic=false` + HTTPS-only `network_security_config`.
 6. **App Links (`autoVerify=false`):** Intent filtreleri instagram.com/tiktok.com gibi üçüncü taraf alan adlarını hedefler; bu alan adlarında `assetlinks.json` barındırılamadığı için otomatik doğrulama kapalıdır. Uygulama yalnızca kullanıcı "MakaySave ile aç" seçtiğinde bağlantıları alır. Kendi alan adınız olursa `/.well-known/assetlinks.json` yayımlanıp `autoVerify="true"` yapılabilir.
 
+## Mağaza metni
+
+Hazır TR/EN açıklamalar ve sürüm notu şablonu: `docs/STORE-LISTING.md`. Zorunlu güncelleme işareti için release notlarına `[ZORUNLU]` eklenir.
+
 ## Yayın adımları
 
 1. `PRIVACY.md` içeriğini herkese açık bir URL'de yayımlayın (ör. GitHub Pages).

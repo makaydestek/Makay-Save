@@ -342,7 +342,17 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val sourceUrl = state.result?.sourceUrl ?: state.inputUrl
-        // Çift indirme engeli: aynı URL zaten kuyrukta/indiriliyor/tamamlandıysa atla
+        // Profil listelemesi (veya oynatma listesi): her öğe bir gönderi bağlantısıdır —
+        // önce gönderiler çözülür, sonra medyaları kuyruğa eklenir.
+        if (state.result?.kind == LinkKind.PROFILE) {
+            downloadProfilePosts(items, sourceUrl)
+            return
+        }
+        enqueueMediaItems(items, sourceUrl)
+    }
+
+    /** Medya öğelerini çift indirme denetiminden geçirip kuyruğa ekler. */
+    private fun enqueueMediaItems(items: List<MediaItem>, sourceUrl: String) {
         val (freshItems, skipped) = com.makay.save.worker.DownloadDedupePolicy.partition(
             items.map { it.url },
             downloadsRepo.records.value
@@ -356,6 +366,45 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         engine.enqueue(records)
         val suffix = if (skipped > 0) com.makay.save.util.Lang.t(" ($skipped zaten indirildi, atlandı)", " ($skipped already downloaded, skipped)") else ""
         _resolve.update { it.copy(infoMessage = com.makay.save.util.Lang.t("İndirme başlatıldı: ${records.size} dosya$suffix", "Download started: ${records.size} file(s)$suffix")) }
+    }
+
+    /**
+     * Profil / oynatma listesi gönderilerini çözer ve medyalarını kuyruğa ekler.
+     * Toplu profil indirme bu yol üzerinden çalışır.
+     */
+    private fun downloadProfilePosts(posts: List<MediaItem>, sourceUrl: String) {
+        val targets = posts.mapNotNull { it.permalink ?: it.url }.distinct()
+        if (targets.isEmpty()) {
+            _resolve.update { it.copy(infoMessage = tr("İndirilecek medya seçilmedi")) }
+            return
+        }
+        _resolve.update {
+            it.copy(infoMessage = com.makay.save.util.Lang.t(
+                "Gönderiler çözülüyor (${targets.size})…", "Resolving posts (${targets.size})…", getApplication()
+            ))
+        }
+        viewModelScope.launch {
+            val quality = settingsStore.get().quality
+            val resolvedItems = withContext(Dispatchers.IO) {
+                val out = mutableListOf<MediaItem>()
+                targets.forEach { postUrl ->
+                    val result = runCatching { scraper.resolve(postUrl, quality) }.getOrNull() ?: return@forEach
+                    if (result.items.isNotEmpty()) {
+                        out.addAll(scraper.applyQualitySelection(result, quality).items)
+                    }
+                }
+                out
+            }
+            if (resolvedItems.isEmpty()) {
+                _resolve.update {
+                    it.copy(infoMessage = com.makay.save.util.Lang.t(
+                        "Seçilen gönderilerden medya çözülemedi", "No media could be resolved from the selected posts", getApplication()
+                    ))
+                }
+                return@launch
+            }
+            enqueueMediaItems(resolvedItems, sourceUrl)
+        }
     }
 
     fun consumeInfoMessage() {

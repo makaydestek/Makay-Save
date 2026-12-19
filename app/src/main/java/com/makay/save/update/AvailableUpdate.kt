@@ -8,5 +8,7 @@ data class AvailableUpdate(
     val releaseNotes: String,
     val htmlUrl: String,
     val expectedSha256: String? = null,
-    val expectedSizeBytes: Long? = null
+    val expectedSizeBytes: Long? = null,
+    /** Release notlarında [ZORUNLU] / [CRITICAL] varsa güncelleme kapatılamaz. */
+    val critical: Boolean = false
 )
