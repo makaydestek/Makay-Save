@@ -121,7 +121,7 @@ fun GalleryScreen(vm: SaveViewModel) {
                                 MediaType.PHOTO -> loc("🖼 Fotoğraf", "🖼 Photo")
                                 MediaType.VIDEO -> "▶ Video"
                                 MediaType.AUDIO -> "♪ Ses"
-                                MediaType.GIF -> "GIF"
+                                MediaType.GIF -> tr("GIF")
                             },
                             selected = typeFilter == t
                         ) { typeFilter = if (typeFilter == t) null else t }
@@ -135,8 +135,8 @@ fun GalleryScreen(vm: SaveViewModel) {
             loading -> EmptyState(icon = AppIcons.Download, title = loc("Galeri yükleniyor…", "Loading gallery…"))
             filtered.isEmpty() -> EmptyState(
                 icon = AppIcons.Download,
-                title = if (media.isEmpty()) "Henüz kaydedilen medya yok" else "Bu filtreye uygun medya yok",
-                subtitle = if (media.isEmpty()) "Ana sayfadan bir bağlantı çözüp indirin; kaydedilen medya burada görünür." else null
+                title = if (media.isEmpty()) tr("Henüz kaydedilen medya yok") else tr("Bu filtreye uygun medya yok"),
+                subtitle = if (media.isEmpty()) tr("Ana sayfadan bir bağlantı çözüp indirin; kaydedilen medya burada görünür.") else null
             )
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(3),

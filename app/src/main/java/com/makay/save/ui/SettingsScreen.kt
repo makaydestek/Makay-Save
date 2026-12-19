@@ -65,7 +65,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { SectionHeader(loc("Ayarlar", "Settings"), "İndirme ve gizlilik tercihleri") }
+        item { SectionHeader(loc("Ayarlar", "Settings"), tr("İndirme ve gizlilik tercihleri")) }
 
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
@@ -105,16 +105,16 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
-                                SaveSettings.QUALITY_BEST to "En yüksek",
-                                SaveSettings.QUALITY_MEDIUM to "Orta",
-                                SaveSettings.QUALITY_LOW to "Düşük"
+                                SaveSettings.QUALITY_BEST to tr("En yüksek"),
+                                SaveSettings.QUALITY_MEDIUM to tr("Orta"),
+                                SaveSettings.QUALITY_LOW to tr("Düşük")
                             ).forEach { (value, label) ->
                                 Pill(text = label, selected = settings.quality == value, onClick = { vm.updateSettings { it.copy(quality = value) } })
                             }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Kalite, ayrıştırıcının birden fazla varyant bulduğu içeriklerde (TikTok, video, YouTube) uygulanır.",
+                            tr("Kalite, ayrıştırıcının birden fazla varyant bulduğu içeriklerde (TikTok, video, YouTube) uygulanır."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -144,11 +144,11 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                         title = tr("Oturum şifreleme"),
                         subtitle = when {
                             !vm.sessionStore.isEncryptionAvailable ->
-                                "Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli"
+                                tr("Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli")
                             vm.sessionStore.hasSession("instagram") || vm.sessionStore.hasSession("tiktok") ||
                                 vm.sessionStore.hasSession("twitter") || vm.sessionStore.hasSession("facebook") ->
-                                "Android Keystore ile şifreli saklama"
-                            else -> "Oturum bağlandığında etkinleşir"
+                                tr("Android Keystore ile şifreli saklama")
+                            else -> tr("Oturum bağlandığında etkinleşir")
                         }
                     ) {
                         val encOk = vm.sessionStore.isEncryptionAvailable
@@ -174,7 +174,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifreli olarak tutulur ve hiçbir sunucuya gönderilmez.",
+                        tr("Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifreli olarak tutulur ve hiçbir sunucuya gönderilmez."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -188,16 +188,16 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     Text(loc("Güncelleme", "Update"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Yeni sürüm yalnızca resmi GitHub Releases'ten (makaydestek/Makay-Save) indirilir; kurulumdan önce SHA-256, paket adı ve imza doğrulanır.",
+                        tr("Yeni sürüm yalnızca resmi GitHub Releases'ten (makaydestek/Makay-Save) indirilir; kurulumdan önce SHA-256, paket adı ve imza doğrulanır."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton(
                         text = when {
-                            updateState?.checking == true -> "Kontrol ediliyor…"
-                            updateState?.downloading == true -> "İndiriliyor…"
-                            else -> "Güncelleme kontrol et"
+                            updateState?.checking == true -> tr("Kontrol ediliyor…")
+                            updateState?.downloading == true -> tr("İndiriliyor…")
+                            else -> tr("Güncelleme kontrol et")
                         },
                         icon = AppIcons.Refresh,
                         enabled = updateVm != null && updateState?.checking != true && updateState?.downloading != true,
@@ -229,7 +229,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     var pinDialog by remember { mutableStateOf(false) }
                     SettingRow(
                         title = loc("Uygulama kilidi (PIN)", "App lock (PIN)"),
-                        subtitle = if (pinEnabled) "Etkin — uygulama açılışında PIN/biyometrik istenir" else "Kapalı"
+                        subtitle = if (pinEnabled) tr("Etkin — uygulama açılışında PIN/biyometrik istenir") else tr("Kapalı")
                     ) {
                         Switch(checked = pinEnabled, onCheckedChange = { v ->
                             if (v) pinDialog = true else {
@@ -369,13 +369,13 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     Text(loc("MakaySave · Sürüm ${BuildConfig.VERSION_NAME}", "MakaySave · Version ${BuildConfig.VERSION_NAME}"), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "MakaySave; Instagram, TikTok, Facebook, X (Twitter), YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat ve diğer sosyal medya platformlarına bağlı değildir. Yalnızca kendi hesabınızdaki ve telif hakkına saygı gösterdiğiniz içerikleri indirin. İçerikleri nasıl kullandığınızdan geliştirici sorumlu değildir.",
+                        tr("MakaySave; Instagram, TikTok, Facebook, X (Twitter), YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat ve diğer sosyal medya platformlarına bağlı değildir. Yalnızca kendi hesabınızdaki ve telif hakkına saygı gösterdiğiniz içerikleri indirin. İçerikleri nasıl kullandığınızdan geliştirici sorumlu değildir."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Gizli tarayıcı girişi platformların kendi resmi web arayüzünü kullanır. Platform arayüzleri değiştiğinde ayrıştırma davranışı etkilenebilir; uygulama bu durumda gizli tarayıcı üzerinden medyayı toplamaya devam eder.",
+                        tr("Gizli tarayıcı girişi platformların kendi resmi web arayüzünü kullanır. Platform arayüzleri değiştiğinde ayrıştırma davranışı etkilenebilir; uygulama bu durumda gizli tarayıcı üzerinden medyayı toplamaya devam eder."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -394,7 +394,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
             text = {
                 Column {
                     Text(
-                        "Pictures, Movies ve Music altında oluşturulacak klasör adı:",
+                        tr("Pictures, Movies ve Music altında oluşturulacak klasör adı:"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -433,7 +433,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                 TextButton(onClick = {
                     vm.clearAllSessions()
                     confirmClearSessions = false
-                    AppNotice.show("Oturumlar silindi")
+                    AppNotice.show(tr("Oturumlar silindi"))
                 }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearSessions = false }) { Text(tr("Vazgeç")) } }

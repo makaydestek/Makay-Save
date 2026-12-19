@@ -66,6 +66,15 @@ object MediaStoreSaver {
         }
     }
 
+    /** Galeri ayrıntılarında görünecek medya bilgisi: açıklama + kaynak bağlantı. */
+    internal fun buildDescription(caption: String?, sourceUrl: String?): String? {
+        val parts = listOfNotNull(
+            caption?.trim()?.takeIf { it.isNotEmpty() },
+            sourceUrl?.trim()?.takeIf { it.isNotEmpty() }
+        )
+        return if (parts.isEmpty()) null else parts.joinToString("\n").take(1000)
+    }
+
     private fun subDirFor(type: MediaType): String = when (type) {
         MediaType.PHOTO, MediaType.GIF -> Environment.DIRECTORY_PICTURES
         MediaType.VIDEO -> Environment.DIRECTORY_MOVIES
@@ -84,6 +93,8 @@ object MediaStoreSaver {
      * @param type medya türü (hedef MediaStore koleksiyonu için)
      * @param mime MIME türü
      * @param input açılacak akış sağlayıcı
+     * @param caption Medya bilgisi açıklaması (ayarlarda "Medya bilgilerini kaydet" açıksa)
+     * @param sourceUrl Kaynak gönderi bağlantısı (medya bilgisi olarak saklanır)
      */
     fun save(
         context: Context,
@@ -91,14 +102,16 @@ object MediaStoreSaver {
         fileName: String,
         type: MediaType,
         mime: String,
-        input: () -> InputStream
+        input: () -> InputStream,
+        caption: String? = null,
+        sourceUrl: String? = null
     ): SavedFile {
         val ext = defaultExt(type, mime)
         val displayName = if (fileName.contains('.')) fileName else "$fileName.$ext"
         val safeName = FormatUtils.sanitizeFileName(displayName, 120)
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveWithMediaStore(context, folder, safeName, type, mime, input)
+            saveWithMediaStore(context, folder, safeName, type, mime, input, caption, sourceUrl)
         } else {
             saveLegacy(context, folder, safeName, type, mime, input)
         }
@@ -110,7 +123,9 @@ object MediaStoreSaver {
         displayName: String,
         type: MediaType,
         mime: String,
-        input: () -> InputStream
+        input: () -> InputStream,
+        caption: String? = null,
+        sourceUrl: String? = null
     ): SavedFile {
         val resolver = context.contentResolver
         val collection = when (type) {
@@ -123,6 +138,11 @@ object MediaStoreSaver {
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath(type, folder))
             put(MediaStore.MediaColumns.IS_PENDING, 1)
+            // Medya bilgileri: açıklama + kaynak bağlantı (galeri ayrıntılarında görünür)
+            val description = buildDescription(caption, sourceUrl)
+            if (description != null) {
+                runCatching { put("description", description) }
+            }
         }
         val uri = resolver.insert(collection, values)
             ?: throw IllegalStateException("MediaStore kaydı oluşturulamadı")

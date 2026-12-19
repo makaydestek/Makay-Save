@@ -276,9 +276,9 @@ fun LinkResultScreen(
 
 private fun typeFilterLabel(type: MediaType): String = when (type) {
     MediaType.PHOTO -> tr("Fotoğraf")
-    MediaType.VIDEO -> "Video"
-    MediaType.GIF -> "GIF"
-    MediaType.AUDIO -> "Ses"
+    MediaType.VIDEO -> tr("Video")
+    MediaType.GIF -> tr("GIF")
+    MediaType.AUDIO -> tr("Ses")
 }
 
 /** Tek medya öğesi kartı (fotoğraf/video önizleme + seçim). */
@@ -339,7 +339,7 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                     Text(
                         when (item.type) {
                             MediaType.VIDEO -> "▶  Video"
-                            MediaType.GIF -> "GIF"
+                            MediaType.GIF -> tr("GIF")
                             MediaType.AUDIO -> "♪ Ses"
                             MediaType.PHOTO -> loc("🖼 Fotoğraf", "🖼 Photo")
                         },
@@ -351,7 +351,7 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                 // Seçim işareti
                 Icon(
                     imageVector = if (selected) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (selected) "Seçili" else "Seç",
+                    contentDescription = if (selected) tr("Seçili") else tr("Seç"),
                     tint = if (selected) MaterialTheme.colorScheme.primary else Color.White,
                     modifier = Modifier
                         .align(Alignment.TopEnd)

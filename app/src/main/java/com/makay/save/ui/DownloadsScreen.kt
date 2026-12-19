@@ -197,7 +197,7 @@ private fun DownloadRow(
                             when {
                                 record.type == MediaType.VIDEO -> "▶"
                                 record.type == MediaType.AUDIO -> "♪"
-                                record.type == MediaType.GIF -> "GIF"
+                                record.type == MediaType.GIF -> tr("GIF")
                                 else -> "🖼"
                             },
                             style = MaterialTheme.typography.titleLarge
@@ -218,9 +218,9 @@ private fun DownloadRow(
                         Text(
                             when {
                                 done -> loc("Tamamlandı · ${FormatUtils.bytes(record.sizeBytes)}", "Completed · ${FormatUtils.bytes(record.sizeBytes)}")
-                                running && record.status == DownloadRecord.STATUS_QUEUED -> "Sırada bekliyor…"
+                                running && record.status == DownloadRecord.STATUS_QUEUED -> tr("Sırada bekliyor…")
                                 running -> loc("İndiriliyor · %$progress", "Downloading · %$progress")
-                                record.status == DownloadRecord.STATUS_CANCELLED -> "İptal edildi"
+                                record.status == DownloadRecord.STATUS_CANCELLED -> tr("İptal edildi")
                                 else -> loc("Hata: ${record.error?.take(60) ?: "bilinmiyor"}", "Error: ${record.error?.take(60) ?: "unknown"}")
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -240,7 +240,7 @@ private fun DownloadRow(
                     done -> IconButtonCompact(AppIcons.CheckCircle, tr("Aç"), onOpen, MaterialTheme.colorScheme.secondary)
                     else -> {
                         IconButtonCompact(AppIcons.Refresh, tr("Tekrar dene"), onRetry, MaterialTheme.colorScheme.primary)
-                        IconButtonCompact(AppIcons.Delete, "Sil", onRemove, MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButtonCompact(AppIcons.Delete, tr("Sil"), onRemove, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -285,7 +285,7 @@ private fun IconButtonCompact(
 fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) -> Unit) {
     val path = record.localPath
     if (path.isNullOrBlank()) {
-        logger("Dosya yolu kayıtlı değil")
+        logger(tr("Dosya yolu kayıtlı değil"))
         return
     }
     runCatching {
@@ -309,7 +309,7 @@ fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) ->
             // Bu durumda MediaStore'dan isimle ara
             val found = findMediaStoreUri(context, file = java.io.File(path).name, type = record.type)
             if (found == null) {
-                logger("Dosya açılamadı")
+                logger(tr("Dosya açılamadı"))
                 return
             }
             uri = found
@@ -353,7 +353,7 @@ fun openFolder(context: Context, folder: String, logger: (String) -> Unit) {
             setDataAndType(uri, "resource/folder")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Klasörü aç"))
+        context.startActivity(Intent.createChooser(intent, tr("Klasörü aç")))
     }.onFailure {
         // Alternatif: Pictures dizinini galeride aç
         runCatching {

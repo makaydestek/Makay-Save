@@ -88,7 +88,7 @@ fun HistoryScreen(
         if (filtered.isEmpty()) {
             EmptyState(
                 icon = AppIcons.History,
-                title = if (history.isEmpty()) "Geçmiş boş" else "Eşleşen bağlantı yok",
+                title = if (history.isEmpty()) tr("Geçmiş boş") else tr("Eşleşen bağlantı yok"),
                 subtitle = if (history.isEmpty()) tr("çözdüğünüz bağlantılar burada saklanır.") else null
             )
         } else {

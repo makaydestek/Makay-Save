@@ -156,7 +156,10 @@ class DownloadsRepository private constructor(context: Context) {
     }
 
     init {
-        _records.value = store.read() ?: emptyList()
+        val loaded = store.read() ?: emptyList()
+        val pruned = com.makay.save.worker.DownloadRetentionPolicy.prune(loaded)
+        _records.value = pruned
+        if (pruned.size != loaded.size) persist()
     }
 
     private fun persist() {
@@ -178,7 +181,7 @@ class DownloadsRepository private constructor(context: Context) {
                 .toHashSet()
             val fresh = newRecords.filter { it.id !in ids && it.url.trim() !in blockingUrls }
             added = fresh.size
-            current + fresh
+            com.makay.save.worker.DownloadRetentionPolicy.prune(current + fresh)
         }
         if (added > 0) persist()
         return added
@@ -299,7 +302,6 @@ class AppSettingsStore private constructor(context: Context) {
             autoDetectClipboard = secure.getBoolean(KEY_AUTO_CLIPBOARD, true),
             saveOriginalName = secure.getBoolean(KEY_ORIGINAL_NAME, true),
             saveMetadata = secure.getBoolean(KEY_METADATA, true),
-            encryptSessions = secure.getBoolean(KEY_ENCRYPT_SESSIONS, true),
             firstLaunchDone = secure.getBoolean(KEY_FIRST_LAUNCH, false),
             autoDownloadOnShare = secure.getBoolean(KEY_AUTO_SHARE, false)
         )
@@ -321,7 +323,6 @@ class AppSettingsStore private constructor(context: Context) {
         secure.saveBoolean(KEY_AUTO_CLIPBOARD, s.autoDetectClipboard)
         secure.saveBoolean(KEY_ORIGINAL_NAME, s.saveOriginalName)
         secure.saveBoolean(KEY_METADATA, s.saveMetadata)
-        secure.saveBoolean(KEY_ENCRYPT_SESSIONS, s.encryptSessions)
         secure.saveBoolean(KEY_FIRST_LAUNCH, s.firstLaunchDone)
         secure.saveBoolean(KEY_AUTO_SHARE, s.autoDownloadOnShare)
     }
@@ -334,7 +335,6 @@ class AppSettingsStore private constructor(context: Context) {
         private const val KEY_AUTO_CLIPBOARD = "cfg_auto_clipboard"
         private const val KEY_ORIGINAL_NAME = "cfg_original_name"
         private const val KEY_METADATA = "cfg_metadata"
-        private const val KEY_ENCRYPT_SESSIONS = "cfg_encrypt_sessions"
         private const val KEY_FIRST_LAUNCH = "cfg_first_launch"
         private const val KEY_AUTO_SHARE = "cfg_auto_share"
 

@@ -55,6 +55,8 @@ fun AccountsScreen(
 ) {
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val meta by vm.sessionMeta.collectAsStateWithLifecycle()
+    val staleSessions by vm.staleSessions.collectAsStateWithLifecycle()
+    val degradedPlatforms by vm.degradedPlatforms.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     var confirmDisconnect by remember { mutableStateOf<SocialPlatform?>(null) }
     var confirmClearAll by remember { mutableStateOf(false) }
@@ -70,8 +72,8 @@ fun AccountsScreen(
     ) {
         item {
             SectionHeader(
-                "Hesaplar",
-                "Kendi hesabınızla giriş yapın; gizli tarayıcı oturumu cihazda şifreli saklanır."
+                tr("Hesaplar"),
+                tr("Kendi hesabınızla giriş yapın; gizli tarayıcı oturumu cihazda şifreli saklanır.")
             )
         }
 
@@ -84,7 +86,7 @@ fun AccountsScreen(
                         Column(Modifier.weight(1f)) {
                             Text(tr("Bağlantı ile profil aç"), fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Herkese açık bir profil/gönderi bağlantısını gizli tarayıcıda aç, medyayı topla.",
+                                tr("Herkese açık bir profil/gönderi bağlantısını gizli tarayıcıda aç, medyayı topla."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -95,7 +97,7 @@ fun AccountsScreen(
                         value = profileUrl,
                         onValueChange = { profileUrl = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("instagram.com/kullaniciadi veya tiktok.com/@kullanici") },
+                        placeholder = { Text(tr("instagram.com/kullaniciadi veya tiktok.com/@kullanici")) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go)
@@ -121,6 +123,8 @@ fun AccountsScreen(
                 username = meta[platform.id],
                 lastConnected = vm.sessionStore.lastConnectedAt(platform.id),
                 hasWebSession = com.makay.save.net.WebCookieBridge.hasWebSession(platform),
+                stale = platform.id in staleSessions,
+                degraded = platform.id in degradedPlatforms,
                 onConnect = { onConnect(platform.id) },
                 onBrowseProfile = {
                     if (platform.webOrigin.isNotEmpty()) onOpenWebBrowse(platform.webOrigin)
@@ -139,7 +143,7 @@ fun AccountsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifrelenmiş olarak tutulur ve hiçbir sunucuya gönderilmez. İstediğiniz an tüm oturumları silebilirsiniz.",
+                        tr("Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifrelenmiş olarak tutulur ve hiçbir sunucuya gönderilmez. İstediğiniz an tüm oturumları silebilirsiniz."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -180,7 +184,7 @@ fun AccountsScreen(
                 TextButton(onClick = {
                     vm.clearAllSessions()
                     confirmClearAll = false
-                    AppNotice.show("Oturumlar silindi")
+                    AppNotice.show(tr("Oturumlar silindi"))
                 }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text(tr("Vazgeç")) } }
@@ -195,6 +199,8 @@ private fun PlatformSessionCard(
     username: String?,
     lastConnected: Long,
     hasWebSession: Boolean = false,
+    stale: Boolean = false,
+    degraded: Boolean = false,
     onConnect: () -> Unit,
     onBrowseProfile: () -> Unit,
     onDisconnect: () -> Unit
@@ -216,7 +222,7 @@ private fun PlatformSessionCard(
                         Text(platform.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (connected) "● Bağlı" else "○ Bağlı değil",
+                            if (connected) tr("● Bağlı") else tr("○ Bağlı değil"),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
@@ -226,16 +232,31 @@ private fun PlatformSessionCard(
                         Text(
                             buildString {
                                 if (!username.isNullOrBlank()) append("@$username · ")
-                                if (lastConnected > 0) append(com.makay.save.util.Lang.t("Son: ${FormatUtils.relativeTime(lastConnected)}", "Last: ${FormatUtils.relativeTime(lastConnected)}")) else append("Oturum kayıtlı")
+                                if (lastConnected > 0) append(com.makay.save.util.Lang.t("Son: ${FormatUtils.relativeTime(lastConnected)}", "Last: ${FormatUtils.relativeTime(lastConnected)}")) else append(tr("Oturum kayıtlı"))
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (stale) {
+                            Text(
+                                tr("Oturum süresi dolmuş olabilir — yeniden giriş yapın"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     } else {
                         Text(
-                            "Giriş yaparak gizli tarayıcı oturumu aç",
+                            tr("Giriş yaparak gizli tarayıcı oturumu aç"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (degraded) {
+                        Text(
+                            tr("Çözümleme son zamanlarda başarısız — platform değişmiş olabilir, güncelleme gerekebilir"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -243,7 +264,7 @@ private fun PlatformSessionCard(
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton(
-                    text = if (connected) "Yeniden Giriş" else "Bağlan",
+                    text = if (connected) tr("Yeniden Giriş") else tr("Bağlan"),
                     icon = AppIcons.Lock,
                     onClick = onConnect,
                     modifier = Modifier.weight(1f)

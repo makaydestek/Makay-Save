@@ -235,7 +235,9 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                             fileName = displayName,
                             type = activeRecord.type,
                             mime = mime,
-                            input = { partialStore.partFile(activeRecord.id).inputStream() }
+                            input = { partialStore.partFile(activeRecord.id).inputStream() },
+                            caption = if (settings.saveMetadata) activeRecord.caption else null,
+                            sourceUrl = if (settings.saveMetadata) activeRecord.permalink ?: activeRecord.sourceUrl else null
                         )
                         partialStore.discard(activeRecord.id)
                         result

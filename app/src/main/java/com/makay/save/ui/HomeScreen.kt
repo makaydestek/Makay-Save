@@ -114,7 +114,7 @@ fun HomeScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Bağlantıyı yapıştır",
+                            tr("Bağlantıyı yapıştır"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
@@ -173,7 +173,7 @@ fun HomeScreen(
                         val sl = LinkUtils.parseLink(suggestion)
                         SurfaceSuggestionRow(
                             text = loc("Panoda ${sl.platform.displayName} bağlantısı var: ${sl.kind.label}", "Clipboard has a ${sl.platform.displayName} link: ${sl.kind.label}"),
-                            action = "Yapıştır",
+                            action = tr("Yapıştır"),
                             onClick = {
                                 vm.pasteFromClipboard(suggestion)
                                 clipSuggested = null
@@ -182,7 +182,7 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton(
-                        text = if (state.analyzing) "Medya aranıyor…" else "Bağlantıyı çöz",
+                        text = if (state.analyzing) tr("Medya aranıyor…") else tr("Bağlantıyı çöz"),
                         icon = if (!state.analyzing) AppIcons.Search else null,
                         loading = state.analyzing,
                         enabled = state.inputUrl.isNotBlank(),
@@ -197,7 +197,7 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(loc("Desteklenen platformlar", "Supported platforms"), "Kendi hesabınla bağlan, tek dokunuşla kaydet")
+            SectionHeader(loc("Desteklenen platformlar", "Supported platforms"), tr("Kendi hesabınla bağlan, tek dokunuşla kaydet"))
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(SocialPlatform.loginPlatforms) { platform ->
@@ -215,7 +215,7 @@ fun HomeScreen(
         if (history.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeader("Son bağlantılar", "Tekrar çözmek için dokun", modifier = Modifier.weight(1f))
+                    SectionHeader(tr("Son bağlantılar"), tr("Tekrar çözmek için dokun"), modifier = Modifier.weight(1f))
                     SecondaryButton(text = tr("Tümü"), icon = AppIcons.History, onClick = onOpenHistory)
                 }
             }
@@ -245,7 +245,7 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text(tr("Hesap bağla (giriş gerektiren içerikler)"), fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Instagram, TikTok, Facebook, X, YouTube ve daha fazlası — girişi gizli tarayıcıda yap, cihazda güvenle sakla.",
+                            tr("Instagram, TikTok, Facebook, X, YouTube ve daha fazlası — girişi gizli tarayıcıda yap, cihazda güvenle sakla."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -320,7 +320,7 @@ private fun PlatformQuickCard(platform: SocialPlatform, connected: Boolean, onCl
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            if (connected) "Bağlı ✓" else "Bağlan",
+            if (connected) tr("Bağlı ✓") else tr("Bağlan"),
             style = MaterialTheme.typography.labelSmall,
             color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )

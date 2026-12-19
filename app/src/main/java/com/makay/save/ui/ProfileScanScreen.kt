@@ -126,7 +126,7 @@ fun ProfileScanScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Profil Taranıyor",
+                        tr("Profil Taranıyor"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -159,6 +159,7 @@ fun ProfileScanScreen(
                             settings.userAgentString = Http.MOBILE_UA
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            attachDownloadHandler(this, ctx)
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val scheme = request.url.scheme?.lowercase()
@@ -210,7 +211,7 @@ fun ProfileScanScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    "Kaydırma tamamlandığında “Tamamla”ya dokunun. Bulunan gönderiler sonuç ekranına aktarılır.",
+                    tr("Kaydırma tamamlandığında “Tamamla”ya dokunun. Bulunan gönderiler sonuç ekranına aktarılır."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

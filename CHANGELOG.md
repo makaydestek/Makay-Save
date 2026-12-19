@@ -3,6 +3,31 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.14] - 2026-12-19
+
+### Düzeltilen
+- **Kalan çevrilmemiş arayüz metinleri**: Koşullu `if/else` içindeki metinler (ör. "● Bağlı",
+  "Yeniden Giriş", "Bağlan", "Geçmiş boş", "Medya aranıyor…", "Ses dosyası", Ayarlar kalite/durum
+  açıklamaları, yasal ekran metinleri) `tr(...)` çağrılarına taşındı; EN modu artık tüm ekranlarda
+  tutarlı. Kalan 17 tarama satırının tamamı `loc("TR","EN")` ikinci argümanı/yorum/JS koduydu.
+- **"Medya bilgilerini kaydet" ayarı artık etkili**: İndirme kaydedilirken MediaStore açıklama
+  alanına medya başlığı + kaynak bağlantı yazılır (`MediaStoreSaver.buildDescription`).
+- **`encryptSessions` ölü alanı kaldırıldı**; oturumlar her zaman Android Keystore ile şifrelenir.
+
+### Eklenen (P3)
+- **WebView indirme dinleyicisi**: Giriş/gizli tarayıcı/profil ekranlarındaki WebView'larda bir
+  indirme bağlantısı tıklanırsa sessiz kalınmaz; bağlantı sistem tarayıcısında açılır ve bilgi
+  gösterilir (`attachDownloadHandler`).
+- **Oturum bayatlığı uyarısı**: Bağlı görünen bir platform giriş duvarı döndürürse (LOGIN_REQUIRED/
+  PRIVATE_ACCOUNT/BOT_CHECK) Hesaplar ekranında "Oturum süresi dolmuş olabilir — yeniden giriş yapın"
+  uyarısı gösterilir; başarılı çözüm/giriş sonrası temizlenir.
+- **Platform sağlık izleme** (`PlatformHealthPolicy` + `PlatformHealthStore`): Üst üste 3 başarısız
+  çözümlemede platform "sorunlu" işaretlenir; Hesaplar ekranında "platform değişmiş olabilir,
+  güncelleme gerekebilir" uyarısı çıkar. Başarılı çözüm sayacı sıfırlar.
+- **İndirme kaydı saklama politikası** (`DownloadRetentionPolicy`): Aktif kayıtlar korunur,
+  tamamlanan/başarısız/iptal kayıtlarından en yeni 400 tanesi tutulur; liste sınırsız büyümez.
+- Yeni testler: `DownloadRetentionPolicyTest`, `PlatformHealthPolicyTest` — toplam 152 birim testi.
+
 ## [1.0.13] - 2026-12-19
 
 ### Düzeltilen

@@ -100,7 +100,7 @@ fun AppLockScreen(onSuccess: () -> Unit) {
             Text(loc("MakaySave Kilitli", "MakaySave Locked"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Devam etmek için PIN'inizi girin",
+                tr("Devam etmek için PIN'inizi girin"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -128,13 +128,13 @@ fun AppLockScreen(onSuccess: () -> Unit) {
             }
             Spacer(Modifier.height(14.dp))
             PrimaryButton(
-                text = if (lockedRemaining > 0) "Bekleyin (${(lockedRemaining / 1000)} sn)" else "Aç",
+                text = if (lockedRemaining > 0) "Bekleyin (${(lockedRemaining / 1000)} sn)" else tr("Aç"),
                 enabled = pin.length >= AppLockManager.MIN_PIN_LENGTH && lockedRemaining <= 0,
                 onClick = {
                     if (manager.verifyPin(pin)) {
                         onSuccess()
                     } else {
-                        error = "Hatalı PIN"
+                        error = tr("Hatalı PIN")
                         pin = ""
                         lockedRemaining = manager.lockoutRemainingMs()
                     }

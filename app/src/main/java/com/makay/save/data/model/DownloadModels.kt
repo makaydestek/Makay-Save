@@ -65,7 +65,6 @@ data class SaveSettings(
     val autoDetectClipboard: Boolean = true,
     val saveOriginalName: Boolean = true,
     val saveMetadata: Boolean = true,
-    val encryptSessions: Boolean = true,
     val firstLaunchDone: Boolean = false,
     /** Paylaşılan linkle uygulama açıldığında analizden hemen sonra tüm medyayı indir. */
     val autoDownloadOnShare: Boolean = false

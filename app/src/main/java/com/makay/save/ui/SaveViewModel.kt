@@ -49,6 +49,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
 
     private val graph = app as MakaySaveApplication
     private val scraper = ScraperRepository()
+    private val healthStore = com.makay.save.worker.PlatformHealthStore(app)
     val settingsStore = graph.settings
     val downloadsRepo = graph.downloadsRepo
     val historyRepo = graph.historyRepo
@@ -71,6 +72,22 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _sessionMeta = MutableStateFlow<Map<String, String>>(emptyMap())
     val sessionMeta: StateFlow<Map<String, String>> = _sessionMeta.asStateFlow()
+
+    /** Oturumu bağlı görünmesine rağmen giriş duvarı alınan (bayatlamış) platformlar. */
+    private val _staleSessions = MutableStateFlow<Set<String>>(emptySet())
+    val staleSessions: StateFlow<Set<String>> = _staleSessions.asStateFlow()
+
+    /** Üst üste başarısız çözümlemeler nedeniyle sorunlu görünen platformlar. */
+    private val _degradedPlatforms = MutableStateFlow(healthStore.degradedPlatforms())
+    val degradedPlatforms: StateFlow<Set<String>> = _degradedPlatforms.asStateFlow()
+
+    private fun markSessionStale(platformId: String) {
+        if (_sessions.value[platformId] == true) _staleSessions.update { it + platformId }
+    }
+
+    private fun clearSessionStale(platformId: String) {
+        if (platformId in _staleSessions.value) _staleSessions.update { it - platformId }
+    }
 
     private val knownIds = HashSet<String>()
     private var pendingShareAutoDownload = false
@@ -162,6 +179,16 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             val needsWebLogin = result.items.isEmpty() && result.platform != SocialPlatform.GENERIC
+            // Platform sağlığı: üst üste başarısız çözümlemeler geri bildirim için izlenir
+            if (!link.platform.isGeneric) {
+                healthStore.record(link.platform.id, result.items.isNotEmpty())
+                _degradedPlatforms.value = healthStore.degradedPlatforms()
+            }
+            // Oturum bağlı görünüyor ama platform giriş istediyse oturum bayatlamış olabilir
+            if (result.items.isNotEmpty()) clearSessionStale(link.platform.id)
+            else if (result.requiresLogin || result.problemCode in setOf("LOGIN_REQUIRED", "PRIVATE_ACCOUNT", "BOT_CHECK")) {
+                markSessionStale(link.platform.id)
+            }
             _resolve.update {
                 it.copy(
                     analyzing = false,
@@ -237,7 +264,12 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 } else null
             )
         }
+        if (!link.platform.isGeneric) {
+            healthStore.record(link.platform.id, final.items.isNotEmpty())
+            _degradedPlatforms.value = healthStore.degradedPlatforms()
+        }
         if (final.items.isNotEmpty()) {
+            clearSessionStale(link.platform.id)
             recordHistory(final)
             // Paylaş menüsünden gelindiyse ve ayar açıksa: giriş/gizli tarayıcı sonrası hemen indir
             val openFromShare = pendingShareAutoDownload
@@ -254,7 +286,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
     fun markWebviewEmpty(pageUrl: String) {
         _resolve.update { state ->
             if (state.result?.items?.isNotEmpty() == true) state
-            else state.copy(analyzing = false, error = "Bu sayfada medya bulunamadı. Giriş yaptıktan sonra tekrar deneyin.")
+            else state.copy(analyzing = false, error = com.makay.save.util.Lang.t("Bu sayfada medya bulunamadı. Giriş yaptıktan sonra tekrar deneyin.", "No media found on this page. Try again after signing in.", getApplication()))
         }
     }
 
@@ -436,6 +468,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         val hasJar = sessionStore.hasSession(platformId)
         val hasWeb = com.makay.save.net.WebCookieBridge.hasWebSession(platform)
         val linked = hasJar || hasWeb || verified
+        if (linked) clearSessionStale(platformId)
         if (!username.isNullOrBlank()) sessionStore.setUsername(platformId, username)
         refreshSessions()
         val msg = when {
@@ -450,12 +483,14 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun disconnectAccount(platformId: String) {
+        clearSessionStale(platformId)
         sessionStore.clearPlatform(platformId)
         runCatching { com.makay.save.net.WebCookieBridge.clearWebViewSession(SocialPlatform.fromId(platformId)) }
         refreshSessions()
     }
 
     fun clearAllSessions() {
+        _staleSessions.value = emptySet()
         sessionStore.clearAll()
         SocialPlatform.loginPlatforms.forEach { p ->
             runCatching { com.makay.save.net.WebCookieBridge.clearWebViewSession(p) }

@@ -147,7 +147,7 @@ fun WebLoginScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "Kendi hesabınızla giriş yapın",
+                        tr("Kendi hesabınızla giriş yapın"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -184,6 +184,7 @@ fun WebLoginScreen(
                             settings.mediaPlaybackRequiresUserGesture = true
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            attachDownloadHandler(this, ctx)
                             // Giriş sonrası oturumu JS ile doğrulamak için köprü (yalnızca bu ekranda)
                             addJavascriptInterface(object {
                                 @JavascriptInterface
@@ -244,7 +245,7 @@ fun WebLoginScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    "Giriş sonrası “Hazırım”a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur.",
+                    tr("Giriş sonrası “Hazırım”a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -505,7 +506,7 @@ fun WebBrowseScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        pageTitle.ifBlank { "Sayfa yükleniyor…" },
+                        pageTitle.ifBlank { tr("Sayfa yükleniyor…") },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -532,6 +533,7 @@ fun WebBrowseScreen(
                             settings.mediaPlaybackRequiresUserGesture = true
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            attachDownloadHandler(this, ctx)
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val scheme = request.url.scheme?.lowercase()
@@ -577,6 +579,25 @@ fun WebBrowseScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * WebView içinde bir bağlantıya tıklanıp indirme başlatılırsa (Content-Disposition / octet-stream)
+ * sessiz kalmaması için bağlantıyı sistem tarayıcısına devreder.
+ */
+internal fun attachDownloadHandler(webView: WebView, context: android.content.Context) {
+    webView.setDownloadListener { url, _, _, _, _ ->
+        if (url.isNullOrBlank()) return@setDownloadListener
+        if (!url.startsWith("http", ignoreCase = true)) return@setDownloadListener
+        runCatching {
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+        AppNotice.show(com.makay.save.util.Lang.t(
+            "İndirme bağlantısı tarayıcıda açıldı", "Download link opened in browser", context
+        ))
     }
 }
 

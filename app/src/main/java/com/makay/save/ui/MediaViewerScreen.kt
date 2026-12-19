@@ -149,7 +149,7 @@ fun MediaViewerScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("♪", fontSize = MaterialTheme.typography.displayMedium.fontSize, color = Color.White)
                         Spacer(Modifier.height(8.dp))
-                        Text(item.caption ?: "Ses dosyası", color = Color.White)
+                        Text(item.caption ?: tr("Ses dosyası"), color = Color.White)
                     }
                     val exo = player
                     if (exo == null && item.type == MediaType.AUDIO) {
