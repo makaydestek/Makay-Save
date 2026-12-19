@@ -310,9 +310,20 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val sourceUrl = state.result?.sourceUrl ?: state.inputUrl
-        val records = items.map { DownloadRecord.newFor(it, sourceUrl) }
+        // Çift indirme engeli: aynı URL zaten kuyrukta/indiriliyor/tamamlandıysa atla
+        val (freshItems, skipped) = com.makay.save.worker.DownloadDedupePolicy.partition(
+            items.map { it.url },
+            downloadsRepo.records.value
+        )
+        if (freshItems.isEmpty()) {
+            _resolve.update { it.copy(infoMessage = "Bu medya zaten indirildi veya kuyrukta ($skipped dosya atlandı)") }
+            return
+        }
+        val freshSet = freshItems.toSet()
+        val records = items.filter { it.url in freshSet }.map { DownloadRecord.newFor(it, sourceUrl) }
         engine.enqueue(records)
-        _resolve.update { it.copy(infoMessage = "İndirme başlatıldı: ${records.size} dosya") }
+        val suffix = if (skipped > 0) " ($skipped zaten indirildi, atlandı)" else ""
+        _resolve.update { it.copy(infoMessage = "İndirme başlatıldı: ${records.size} dosya$suffix") }
     }
 
     fun consumeInfoMessage() {

@@ -3,6 +3,30 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.12] - 2026-12-19
+
+### Eklenen
+- **Disk alanı / kota ön kontrolü** (`StoragePolicy`): İndirme başlamadan önce cihazda en az
+  20 MB boş alan yoksa kullanıcıya "Depolama alanı yetersiz" mesajı verilir (boşuna deneme yapılmaz).
+  Yazma sırasında Content-Length biliniyorsa kalan bayt + 32 MB pay için yer denetlenir; bilinmiyorsa
+  sert alt sınır uygulanır. Disk dolduğunda `.part` dosyası korunur, kullanıcı yer açıp devam ettirebilir.
+  İç (geçici `.part`) ve dış (MediaStore hedefi) depolamanın ikisinden küçük olan boş alan esas alınır.
+- **Çift indirme engeli** (`DownloadDedupePolicy`): Aynı medya URL'si zaten kuyrukta, indiriliyor
+  veya tamamlandıysa tekrar kuyruğa eklenmez; kullanıcıya "zaten indirildi, atlandı" bilgisi verilir.
+  Başarısız/iptal kayıtlar engellemez (tekrar denenebilir). Tam URL karşılaştırılır (carousel
+  fotoğrafları farklı URL olduğundan birbirini engellemez).
+- **Profil taraması artık sabit 18 kaydırmayla sınırlı değil** (`ProfileScanPolicy`): en fazla
+  60 kaydırma, üst üste 4 kaydırmada yeni gönderi gelmezse "Sayfa sonu" duruşu, 1000 gönderi
+  üst sınırı. Durum metninde duruş nedeni gösterilir; yenilemede durgunluk sayacı sıfırlanır.
+- **JSON şema sürümleme / migration** (`JsonStoreSchema`): depo dosyaları artık
+  `{"version": 1, "data": ...}` zarfıyla yazılır. Eski ham biçim (v0) okunur, `migrate` çağrılır
+  ve başarılı okumadan sonra zarf biçimine yükseltilir. Daha yeni sürüm (version > mevcut) dosyasına
+  dokunulmaz (veri kaybı önlenir). Bozuk JSON `.corrupt` olarak saklanır, yedekten kurtarılır.
+
+### Testler
+- `StoragePolicyTest`, `DownloadDedupePolicyTest`, `ProfileScanPolicyTest`, `JsonStoreSchemaTest`
+  eklendi — toplam 142 birim testi.
+
 ## [1.0.11] - 2026-12-19
 
 ### Eklenen

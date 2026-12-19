@@ -162,6 +162,28 @@ class DownloadManagerEngine private constructor(private val app: Application) {
     /** Kayıt silinmişse yetim `.part`/`.meta` dosyalarını temizler. */
     fun pruneOrphanPartials(validIds: Set<String>) = partialStore.prune(validIds)
 
+    /** Dahili depolama (geçici .part dosyaları) boş bayt; bilinmiyorsa -1. */
+    private fun internalFreeBytes(): Long = runCatching {
+        android.os.StatFs(app.filesDir.absolutePath).availableBytes
+    }.getOrDefault(-1L)
+
+    /** Harici depolama (MediaStore hedefi) boş bayt; bilinmiyorsa -1. */
+    private fun externalFreeBytes(): Long = runCatching {
+        val ext = android.os.Environment.getExternalStorageDirectory()
+        if (ext != null && ext.exists()) android.os.StatFs(ext.absolutePath).availableBytes else -1L
+    }.getOrDefault(-1L)
+
+    /** İki birimden küçük olan boş alanı döner (indirme her ikisine de yazacak). */
+    private fun minFreeBytes(): Long {
+        val a = internalFreeBytes()
+        val b = externalFreeBytes()
+        return when {
+            a < 0 -> b
+            b < 0 -> a
+            else -> minOf(a, b)
+        }
+    }
+
     /** Tek kayıt indirme denemesi (semaphore içinde çağrılır). */
     private suspend fun runRecord(record: DownloadRecord) {
         try {
@@ -178,6 +200,18 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             val displayName = current.fileName ?: buildFileName(record, settings.saveOriginalName)
             downloadsRepo.update(current)
             updateActive(record.id, displayName, 0, resumeBytes, 0, current.platformId)
+
+            // Disk alanı ön kontrolü: cihazda yer yoksa boşuna indirmeye başlama
+            val startSpace = StoragePolicy.canStart(minFreeBytes())
+            if (!startSpace.ok) {
+                val msg = startSpace.message ?: "Depolama alanı yetersiz"
+                downloadsRepo.update(
+                    current.copy(status = DownloadRecord.STATUS_FAILED, error = msg, retryCount = record.retryCount + 1)
+                )
+                _failed.value = (record.id to msg)
+                removeActive(record.id)
+                return
+            }
 
             var mime = MediaStoreSaver.resolveMime(current.type, extOf(current.url))
             var lastError: String? = null
@@ -228,6 +262,12 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                     lastError = ve.message ?: "İçerik doğrulaması başarısız"
                     SoftErrorLogger.warn(TAG, "İçerik doğrulama hatası ${current.url.take(80)}", ve)
                     partialStore.discard(current.id)
+                    done = false
+                    break
+                } catch (se: InsufficientStorageException) {
+                    // Disk doldu: .part korunur, kullanıcı yer açıp tekrar deneyebilir
+                    lastError = se.message ?: "Depolama alanı yetersiz"
+                    SoftErrorLogger.warn(TAG, "Depolama alanı yetersiz ${current.url.take(80)}", se)
                     done = false
                     break
                 } catch (he: HttpStatusException) {
@@ -404,6 +444,13 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             }
             MediaContentValidator.validateMagicBytes(head, record.type).let {
                 if (!it.ok) throw MediaValidationException(it.reason!!)
+            }
+
+            // Disk alanı kontrolü: kalan bayt + pay için yer var mı? (boyut bilinmiyorsa sert alt sınır)
+            val remainingToWrite = if (total > 0) (total - offset).coerceAtLeast(0) else remaining
+            val writeSpace = StoragePolicy.canWrite(minFreeBytes(), remainingToWrite)
+            if (!writeSpace.ok) {
+                throw InsufficientStorageException(writeSpace.message ?: "Depolama alanı yetersiz")
             }
 
             // Devam bilgisini hemen kaydet (süreç ölürse sonraki açılışta kullanılsın)

@@ -65,7 +65,8 @@ fun ProfileScanScreen(
     val collected = remember { LinkedHashSet<String>() }
     var username by remember { mutableStateOf<String?>(null) }
     val finished = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    val maxScrollSteps = 18
+    var stagnantSteps by remember { mutableStateOf(0) }
+    val maxScrollSteps = com.makay.save.util.ProfileScanPolicy.MAX_SCROLL_STEPS
 
     fun collectOnce(webView: WebView, onFinished: () -> Unit) {
         webView.evaluateJavascript(MediaExtractorJs.SCRIPT) { raw ->
@@ -88,7 +89,7 @@ fun ProfileScanScreen(
     }
 
     fun scrollAndCollect(webView: WebView, step: Int) {
-        if (step > maxScrollSteps) return
+        if (!com.makay.save.util.ProfileScanPolicy.shouldContinue(step, stagnantSteps, foundCount)) return
         webView.postDelayed({
             if (webView !== webViewRef) return@postDelayed
             webView.evaluateJavascript(
@@ -96,10 +97,15 @@ fun ProfileScanScreen(
                     "return JSON.stringify({h:Math.max(document.body.scrollHeight, document.documentElement.scrollHeight), y:window.pageYOffset});})()"
             ) { }
             webView.postDelayed({
+                val before = collected.size
                 collectOnce(webView) {
                     if (webView !== webViewRef) return@collectOnce
+                    val after = collected.size
+                    stagnantSteps = com.makay.save.util.ProfileScanPolicy.nextStagnant(stagnantSteps, before, after)
                     scrollStep = step + 1
-                    if (step + 1 <= maxScrollSteps) scrollAndCollect(webView, step + 1)
+                    if (com.makay.save.util.ProfileScanPolicy.shouldContinue(step + 1, stagnantSteps, foundCount)) {
+                        scrollAndCollect(webView, step + 1)
+                    }
                 }
             }, 900)
         }, 700)
@@ -124,15 +130,17 @@ fun ProfileScanScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
+                    val stopReason = com.makay.save.util.ProfileScanPolicy.stopReason(scrollStep, stagnantSteps, foundCount)
                     Text(
-                        "Aşağı kaydırılıyor — $foundCount gönderi bulundu (${scrollStep.coerceAtMost(maxScrollSteps)}/$maxScrollSteps)",
+                        if (stopReason != null) "$stopReason — $foundCount gönderi bulundu"
+                        else "Aşağı kaydırılıyor — $foundCount gönderi bulundu ($scrollStep/$maxScrollSteps)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(onClick = { webViewRef?.reload(); scrollStep = 0 }) {
+                IconButton(onClick = { webViewRef?.reload(); scrollStep = 0; stagnantSteps = 0 }) {
                     Icon(AppIcons.Refresh, contentDescription = loc("Yenile", "Refresh"))
                 }
             }
