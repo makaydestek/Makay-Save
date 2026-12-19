@@ -65,7 +65,7 @@ fun HistoryScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = "Geçmiş",
+            title = tr("Geçmiş"),
             onBack = onBack,
             actions = {
                 if (history.isNotEmpty()) {
@@ -79,8 +79,8 @@ fun HistoryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            placeholder = { Text("Bağlantı, açıklama veya kullanıcı adı ara…") },
-            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
+            placeholder = { Text(tr("Bağlantı, açıklama veya kullanıcı adı ara…")) },
+            leadingIcon = { Icon(AppIcons.Search, contentDescription = tr("Ara")) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp)
         )
@@ -89,7 +89,7 @@ fun HistoryScreen(
             EmptyState(
                 icon = AppIcons.History,
                 title = if (history.isEmpty()) "Geçmiş boş" else "Eşleşen bağlantı yok",
-                subtitle = if (history.isEmpty()) "çözdüğünüz bağlantılar burada saklanır." else null
+                subtitle = if (history.isEmpty()) tr("çözdüğünüz bağlantılar burada saklanır.") else null
             )
         } else {
             LazyColumn(
@@ -113,7 +113,7 @@ fun HistoryScreen(
                                         model = ImageRequest.Builder(context).data(record.thumbnailUrl)
                                             .addHeader("User-Agent", Http.MOBILE_UA)
                                             .crossfade(true).build(),
-                                        contentDescription = null,
+                                        contentDescription = tr("Önizleme"),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -130,7 +130,7 @@ fun HistoryScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${platform.displayName} · ${record.kind.lowercase()} · ${record.mediaCount} medya",
+                                    loc("${platform.displayName} · ${record.kind.lowercase()} · ${record.mediaCount} medya", "${platform.displayName} · ${record.kind.lowercase()} · ${record.mediaCount} media"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1

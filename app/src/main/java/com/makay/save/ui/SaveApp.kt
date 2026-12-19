@@ -106,14 +106,14 @@ fun SaveApp(
         val notice = completedNotice ?: return@LaunchedEffect
         // Sadece görünen ekranın anlık mesajını temizle (resolve.infoMessage), motor bildirimi kaldır
         vm.consumeInfoMessage()
-        AppNotice.show("Kaydedildi: ${notice.second}")
+        AppNotice.show(com.makay.save.util.Lang.t("Kaydedildi: ${notice.second}", "Saved: ${notice.second}"))
         vm.engine.clearCompletedNotice()
     }
     val failedNotice by vm.failedNotice.collectAsStateWithLifecycle()
     LaunchedEffect(failedNotice) {
         val notice = failedNotice ?: return@LaunchedEffect
         vm.consumeInfoMessage()
-        AppNotice.show("İndirme başarısız: ${notice.second}")
+        AppNotice.show(com.makay.save.util.Lang.t("İndirme başarısız: ${notice.second}", "Download failed: ${notice.second}"))
         vm.engine.clearFailedNotice()
     }
     LaunchedEffect(active.isNotEmpty()) {
@@ -262,16 +262,16 @@ fun SaveApp(
                 is AppScreen.WebLogin -> WebLoginScreen(
                     platformId = current.platformId,
                     onBack = { nav.pop() },
-                    onLoggedIn = { platformId, username ->
-                        vm.onWebLoginFinished(platformId, username)
+                    onLoggedIn = { platformId, username, verified ->
+                        vm.onWebLoginFinished(platformId, username, verified)
                         val nextUrl = current.nextUrl
                         nav.pop()
                         val platform = com.makay.save.data.model.SocialPlatform.fromId(platformId)
                         val linked = vm.sessions.value[platformId] == true
                         if (linked) {
-                            AppNotice.show("${platform.displayName} hesabı bağlandı")
+                            AppNotice.show(com.makay.save.util.Lang.t("${platform.displayName} hesabı bağlandı", "${platform.displayName} account connected"))
                         } else {
-                            AppNotice.show("${platform.displayName} oturumu bulunamadı — girişin tamamlandığından emin olun")
+                            AppNotice.show(com.makay.save.util.Lang.t("${platform.displayName} oturumu bulunamadı — girişin tamamlandığından emin olun", "${platform.displayName} session not found — make sure the login is completed"))
                         }
                         // giriş bir bağlantıyı çözmek için açıldıysa: oturumla tekrar çöz (gerekirse WebBrowse)
                         if (!nextUrl.isNullOrBlank()) {
@@ -304,7 +304,7 @@ fun SaveApp(
                     },
                     onEmpty = { pageUrl ->
                         vm.markWebviewEmpty(pageUrl)
-                        AppNotice.show("Bu sayfada medya bulunamadı. Giriş yaptıysanız sayfayı yenileyip tekrar deneyin.")
+                        AppNotice.show(tr("Bu sayfada medya bulunamadı. Giriş yaptıysanız sayfayı yenileyip tekrar deneyin."))
                     }
                 )
             }

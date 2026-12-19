@@ -80,7 +80,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             downloads.collect { list ->
                 val newDone = list.filter { it.status == DownloadRecord.STATUS_DONE && knownIds.add(it.id) }
                 if (newDone.isNotEmpty()) {
-                    _resolve.update { it.copy(infoMessage = "${newDone.size} medya kaydedildi") }
+                    _resolve.update { it.copy(infoMessage = com.makay.save.util.Lang.t("${newDone.size} medya kaydedildi", "${newDone.size} media saved")) }
                 }
             }
         }
@@ -126,7 +126,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         val cleaned = LinkUtils.extractFirstUrl(rawInput) ?: LinkUtils.cleanUrl(rawInput)
         val url = cleaned.trim().takeIf { it.startsWith("http", ignoreCase = true) }?.let { LinkUtils.parseLink(LinkUtils.normalizeForFetch(it)) }
         if (url == null) {
-            _resolve.update { it.copy(error = "Geçerli bir bağlantı bulunamadı") }
+            _resolve.update { it.copy(error = tr("Geçerli bir bağlantı bulunamadı")) }
             return
         }
         analyzeParsed(url)
@@ -156,7 +156,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                             kind = link.kind,
                             items = emptyList(),
                             username = link.username,
-                            errorMessage = e.message ?: "Ayrıştırma hatası"
+                            errorMessage = e.message ?: tr("Ayrıştırma hatası")
                         )
                     }
                 )
@@ -168,7 +168,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                     result = result,
                     selectedIds = result.items.map { item -> item.id }.toSet(),
                     webviewUrl = if (needsWebLogin) link.url else null,
-                    error = if (result.items.isEmpty() && !needsWebLogin) (result.errorMessage ?: "Medya bulunamadı") else null
+                    error = if (result.items.isEmpty() && !needsWebLogin) (result.errorMessage ?: tr("Medya bulunamadı")) else null
                 )
             }
             if (result.items.isNotEmpty()) {
@@ -233,7 +233,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 webviewUrl = null,
                 error = if (final.items.isEmpty()) {
                     // Toplanan tüm URL'ler logo/ikon asset'i olarak elendiyse sessiz boş sonuç gösterme
-                    "Sayfadan medya toplanamadı. Giriş yaptıysanız sayfanın tamamen yüklenmesini bekleyip tekrar deneyin."
+                    tr("Sayfadan medya toplanamadı. Giriş yaptıysanız sayfanın tamamen yüklenmesini bekleyip tekrar deneyin.")
                 } else null
             )
         }
@@ -306,7 +306,7 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         val state = _resolve.value
         val items = visibleItems(state).filter { all || it.id in state.selectedIds }
         if (items.isEmpty()) {
-            _resolve.update { it.copy(infoMessage = "İndirilecek medya seçilmedi") }
+            _resolve.update { it.copy(infoMessage = tr("İndirilecek medya seçilmedi")) }
             return
         }
         val sourceUrl = state.result?.sourceUrl ?: state.inputUrl
@@ -316,14 +316,14 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             downloadsRepo.records.value
         )
         if (freshItems.isEmpty()) {
-            _resolve.update { it.copy(infoMessage = "Bu medya zaten indirildi veya kuyrukta ($skipped dosya atlandı)") }
+            _resolve.update { it.copy(infoMessage = com.makay.save.util.Lang.t("Bu medya zaten indirildi veya kuyrukta ($skipped dosya atlandı)", "This media is already downloaded or queued ($skipped skipped)")) }
             return
         }
         val freshSet = freshItems.toSet()
         val records = items.filter { it.url in freshSet }.map { DownloadRecord.newFor(it, sourceUrl) }
         engine.enqueue(records)
-        val suffix = if (skipped > 0) " ($skipped zaten indirildi, atlandı)" else ""
-        _resolve.update { it.copy(infoMessage = "İndirme başlatıldı: ${records.size} dosya$suffix") }
+        val suffix = if (skipped > 0) com.makay.save.util.Lang.t(" ($skipped zaten indirildi, atlandı)", " ($skipped already downloaded, skipped)") else ""
+        _resolve.update { it.copy(infoMessage = com.makay.save.util.Lang.t("İndirme başlatıldı: ${records.size} dosya$suffix", "Download started: ${records.size} file(s)$suffix")) }
     }
 
     fun consumeInfoMessage() {
@@ -424,23 +424,27 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         _sessionMeta.value = meta
     }
 
-    /** WebView girişinden sonra çağrılır; çerezleri kalıcı hale getirir. */
-    fun onWebLoginFinished(platformId: String, username: String? = null) {
+    /** WebView girişinden sonra çağrılır; çerezleri kalıcı hale getirir.
+     *  [verified]: WebView içinden JS ile (kimlik doğrulamalı istek) oturum doğrulandı mı? */
+    fun onWebLoginFinished(platformId: String, username: String? = null, verified: Boolean = false) {
         val platform = SocialPlatform.fromId(platformId)
         // 1) WebView çerezlerini OkHttp kavanozuna aktar (HTTP ayrıştırma + indirme motoru kullanabilsin)
         val imported = runCatching { com.makay.save.net.WebCookieBridge.syncWebViewToStore(sessionStore, platform) }.getOrDefault(0)
         // 2) Kavanoza çerez geldiyse diske yaz; gelmediyse boş kavanoz yazma (bağlı göstergesi yanlış olmasın)
         if (imported > 0) sessionStore.persist(platformId)
         // 3) WebView oturumu sürüyor mu? (gerçek kimlik doğrulama çerezi aranır; anonim csrftoken sayılmaz)
+        val hasJar = sessionStore.hasSession(platformId)
         val hasWeb = com.makay.save.net.WebCookieBridge.hasWebSession(platform)
-        val linked = sessionStore.hasSession(platformId) || hasWeb
+        val linked = hasJar || hasWeb || verified
         if (!username.isNullOrBlank()) sessionStore.setUsername(platformId, username)
         refreshSessions()
         val msg = when {
-            !linked -> "${platform.displayName} oturumu bulunamadı — girişi tamamladıktan sonra 'Hazırım'a dokunun"
+            !linked -> com.makay.save.util.Lang.t("${platform.displayName} oturumu bulunamadı — girişi tamamladıktan sonra 'Hazırım'a dokunun", "${platform.displayName} session not found — complete the login, then tap 'I'm ready'")
+            !hasJar && !hasWeb && verified ->
+                com.makay.save.util.Lang.t("${platform.displayName} oturumu doğrulandı; çerezler aktarılamadı — sayfayı yenileyip 'Hazırım'a tekrar dokunun", "${platform.displayName} session verified; cookies could not be transferred — refresh the page and tap 'I'm ready' again")
             !sessionStore.isEncryptionAvailable ->
-                "${platform.displayName} hesabı bağlandı (şifreli depo kullanılamıyor; oturum yalnızca bu oturumluk geçerli)"
-            else -> "${platform.displayName} hesabı bağlandı"
+                com.makay.save.util.Lang.t("${platform.displayName} hesabı bağlandı (şifreli depo kullanılamıyor; oturum yalnızca bu oturumluk geçerli)", "${platform.displayName} account connected (encrypted storage unavailable; session lasts this run only)")
+            else -> com.makay.save.util.Lang.t("${platform.displayName} hesabı bağlandı", "${platform.displayName} account connected")
         }
         _resolve.update { it.copy(infoMessage = msg) }
     }

@@ -82,7 +82,7 @@ fun AccountsScreen(
                         Text("🔗", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Bağlantı ile profil aç", fontWeight = FontWeight.SemiBold)
+                            Text(tr("Bağlantı ile profil aç"), fontWeight = FontWeight.SemiBold)
                             Text(
                                 "Herkese açık bir profil/gönderi bağlantısını gizli tarayıcıda aç, medyayı topla.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -102,7 +102,7 @@ fun AccountsScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     PrimaryButton(
-                        text = "Gizli tarayıcıda aç",
+                        text = tr("Gizli tarayıcıda aç"),
                         enabled = profileUrl.isNotBlank(),
                         onClick = {
                             val url = LinkUtils.extractFirstUrl(profileUrl) ?: profileUrl.trim()
@@ -133,9 +133,9 @@ fun AccountsScreen(
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AppIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.Lock, contentDescription = tr("Oturum güvenliği"), tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Oturum güvenliği", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Oturum güvenliği"), fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -145,8 +145,8 @@ fun AccountsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Oturumları sil", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { confirmClearAll = true }) { Text("Tümünü Sil") }
+                        Text(tr("Oturumları sil"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { confirmClearAll = true }) { Text(tr("Tümünü Sil")) }
                     }
                 }
             }
@@ -158,24 +158,24 @@ fun AccountsScreen(
     confirmDisconnect?.let { platform ->
         AlertDialog(
             onDismissRequest = { confirmDisconnect = null },
-            title = { Text("${platform.displayName} bağlantısını kaldır?") },
-            text = { Text("Bu hesabın oturum çerezleri cihazdan silinir. Yeniden bağlanmak için tekrar giriş yapmanız gerekir.") },
+            title = { Text(com.makay.save.util.Lang.t("${platform.displayName} bağlantısını kaldır?", "Remove ${platform.displayName} connection?")) },
+            text = { Text(tr("Bu hesabın oturum çerezleri cihazdan silinir. Yeniden bağlanmak için tekrar giriş yapmanız gerekir.")) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.disconnectAccount(platform.id)
                     confirmDisconnect = null
-                    AppNotice.show("${platform.displayName} oturumu silindi")
-                }) { Text("Kaldır", color = MaterialTheme.colorScheme.error) }
+                    AppNotice.show(com.makay.save.util.Lang.t("${platform.displayName} oturumu silindi", "${platform.displayName} session deleted"))
+                }) { Text(tr("Kaldır"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text(tr("Vazgeç")) } }
         )
     }
 
     if (confirmClearAll) {
         AlertDialog(
             onDismissRequest = { confirmClearAll = false },
-            title = { Text("Tüm oturumlar silinsin mi?") },
-            text = { Text("Bağlı tüm hesapların çerezleri silinir. Bu işlem geri alınamaz.") },
+            title = { Text(tr("Tüm oturumlar silinsin mi?")) },
+            text = { Text(tr("Bağlı tüm hesapların çerezleri silinir. Bu işlem geri alınamaz.")) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.clearAllSessions()
@@ -183,7 +183,7 @@ fun AccountsScreen(
                     AppNotice.show("Oturumlar silindi")
                 }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text(tr("Vazgeç")) } }
         )
     }
 }
@@ -226,7 +226,7 @@ private fun PlatformSessionCard(
                         Text(
                             buildString {
                                 if (!username.isNullOrBlank()) append("@$username · ")
-                                if (lastConnected > 0) append("Son: ${FormatUtils.relativeTime(lastConnected)}") else append("Oturum kayıtlı")
+                                if (lastConnected > 0) append(com.makay.save.util.Lang.t("Son: ${FormatUtils.relativeTime(lastConnected)}", "Last: ${FormatUtils.relativeTime(lastConnected)}")) else append("Oturum kayıtlı")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -250,7 +250,7 @@ private fun PlatformSessionCard(
                 )
                 SecondaryButton(text = loc("Profil", "Profile"), onClick = onBrowseProfile)
                 if (connected) {
-                    SecondaryButton(text = "Kaldır", icon = AppIcons.Delete, onClick = onDisconnect)
+                    SecondaryButton(text = tr("Kaldır"), icon = AppIcons.Delete, onClick = onDisconnect)
                 }
             }
         }

@@ -95,7 +95,7 @@ fun GalleryScreen(vm: SaveViewModel) {
         )
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text(
-                "${filtered.size} medya · ${FormatUtils.bytes(totalBytes)} · ${settings.subFolder}",
+                loc("${filtered.size} medya · ${FormatUtils.bytes(totalBytes)} · ${settings.subFolder}", "${filtered.size} media · ${FormatUtils.bytes(totalBytes)} · ${settings.subFolder}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -118,7 +118,7 @@ fun GalleryScreen(vm: SaveViewModel) {
                     items(types) { t ->
                         Pill(
                             text = when (t) {
-                                MediaType.PHOTO -> "🖼 Fotoğraf"
+                                MediaType.PHOTO -> loc("🖼 Fotoğraf", "🖼 Photo")
                                 MediaType.VIDEO -> "▶ Video"
                                 MediaType.AUDIO -> "♪ Ses"
                                 MediaType.GIF -> "GIF"
@@ -234,6 +234,6 @@ private fun openGalleryItem(context: android.content.Context, item: MediaGallery
             } })
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Aç"))
-    }.onFailure { AppNotice.show("Açılamadı: ${it.message}") }
+        context.startActivity(Intent.createChooser(intent, tr("Aç")))
+    }.onFailure { AppNotice.show(com.makay.save.util.Lang.t("Açılamadı: ${it.message}", "Could not open: ${it.message}")) }
 }

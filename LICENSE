@@ -1,0 +1,23 @@
+# MakaySave — Lisans / License
+
+Copyright (c) 2026 makaydestek. Tüm hakları saklıdır. / All rights reserved.
+
+MakaySave ücretsiz bir uygulamadır (freeware). Kaynak kodu `makaydestek/Makay-Save`
+deposunda geliştirilir. Bu depodaki kod ve varlıklar, yazılı izin olmadan yeniden
+dağıtılamaz, satılamaz veya türev uygulamalarda kullanılamaz.
+
+MakaySave is a free application (freeware). Source code is developed in the
+`makaydestek/Makay-Save` repository. Code and assets in this repository may not be
+redistributed, sold or used in derivative applications without written permission.
+
+## Üçüncü taraf bileşenler
+
+Uygulama açık kaynak kütüphaneler kullanır; her biri kendi lisansına tabidir.
+Ayrıntılar için `THIRD_PARTY_NOTICES.md` dosyasına bakın.
+
+## Sorumluluk reddi
+
+MakaySave; Instagram, TikTok, Facebook, X (Twitter), YouTube, Pinterest, Threads,
+Reddit, LinkedIn, Snapchat veya diğer platformlarla bağlantılı değildir. Platform
+adları ve logoları ilgili sahiplerinin ticari markalarıdır. Kullanıcı, indirdiği
+içeriklerin telif hakkına ve platform hizmet şartlarına uymakla sorumludur.

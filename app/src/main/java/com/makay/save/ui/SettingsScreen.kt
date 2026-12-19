@@ -70,27 +70,27 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text("İndirme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("İndirme"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     SettingRow(
-                        title = "Kayıt klasörü",
+                        title = tr("Kayıt klasörü"),
                         subtitle = "Pictures/${settings.subFolder} · Movies/${settings.subFolder} · Music/${settings.subFolder}",
                         modifier = Modifier.androidxClickable { folderDialog = true }
                     ) {
-                        Text("Değiştir", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Değiştir"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                     DividerLine()
                     SettingRow(
-                        title = "Yalnızca Wi-Fi",
-                        subtitle = "Mobil veride indirme başlatılmaz"
+                        title = tr("Yalnızca Wi-Fi"),
+                        subtitle = tr("Mobil veride indirme başlatılmaz")
                     ) {
                         Switch(checked = settings.wifiOnly, onCheckedChange = { v -> vm.updateSettings { it.copy(wifiOnly = v) } })
                     }
                     DividerLine()
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Eşzamanlı indirme", fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Text("${settings.concurrentDownloads} dosya", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Eşzamanlı indirme"), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Text(loc("${settings.concurrentDownloads} dosya", "${settings.concurrentDownloads} files"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                         Slider(
                             value = settings.concurrentDownloads.toFloat(),
@@ -120,15 +120,15 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                         )
                     }
                     DividerLine()
-                    SettingRow(title = "Panoyu otomatik algıla", subtitle = "Bağlantıyı yapıştırmayı öner") {
+                    SettingRow(title = tr("Panoyu otomatik algıla"), subtitle = tr("Bağlantıyı yapıştırmayı öner")) {
                         Switch(checked = settings.autoDetectClipboard, onCheckedChange = { v -> vm.updateSettings { it.copy(autoDetectClipboard = v) } })
                     }
                     DividerLine()
-                    SettingRow(title = "Orijinal dosya adını kullan", subtitle = "Kapalıyken anlamlı ve benzersiz ad üretilir") {
+                    SettingRow(title = tr("Orijinal dosya adını kullan"), subtitle = tr("Kapalıyken anlamlı ve benzersiz ad üretilir")) {
                         Switch(checked = settings.saveOriginalName, onCheckedChange = { v -> vm.updateSettings { it.copy(saveOriginalName = v) } })
                     }
                     DividerLine()
-                    SettingRow(title = loc("Medya bilgilerini kaydet", "Save media info"), subtitle = "Açıklama ve bağlantı özeti saklanır") {
+                    SettingRow(title = loc("Medya bilgilerini kaydet", "Save media info"), subtitle = tr("Açıklama ve bağlantı özeti saklanır")) {
                         Switch(checked = settings.saveMetadata, onCheckedChange = { v -> vm.updateSettings { it.copy(saveMetadata = v) } })
                     }
                 }
@@ -138,10 +138,10 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text("Gizlilik ve güvenlik", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Gizlilik ve güvenlik"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     SettingRow(
-                        title = "Oturum şifreleme",
+                        title = tr("Oturum şifreleme"),
                         subtitle = when {
                             !vm.sessionStore.isEncryptionAvailable ->
                                 "Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli"
@@ -160,15 +160,15 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     }
                     DividerLine()
                     SettingRow(
-                        title = "Tüm oturumları sil",
-                        subtitle = "Bağlı hesapların çerezleri kaldırılır"
+                        title = tr("Tüm oturumları sil"),
+                        subtitle = tr("Bağlı hesapların çerezleri kaldırılır")
                     ) {
                         TextButton(onClick = { confirmClearSessions = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
                     }
                     DividerLine()
                     SettingRow(
-                        title = "Geçmişi temizle",
-                        subtitle = "çözülen bağlantı kayıtları silinir"
+                        title = tr("Geçmişi temizle"),
+                        subtitle = tr("çözülen bağlantı kayıtları silinir")
                     ) {
                         TextButton(onClick = { confirmClearHistory = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
                     }
@@ -235,7 +235,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                             if (v) pinDialog = true else {
                                 lockMgr.removePin()
                                 pinEnabled = false
-                                AppNotice.show("Uygulama kilidi kaldırıldı")
+                                AppNotice.show(tr("Uygulama kilidi kaldırıldı"))
                             }
                         })
                     }
@@ -264,7 +264,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                                         value = pin,
                                         onValueChange = { v -> if (v.length <= 12 && v.all { it.isDigit() }) pin = v },
                                         singleLine = true,
-                                        label = { Text("PIN") },
+                                        label = { Text(tr("PIN")) },
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                 }
@@ -276,7 +276,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                                         if (lockMgr.setPin(pin)) {
                                             pinEnabled = true
                                             pinDialog = false
-                                            AppNotice.show("Uygulama kilidi etkinleştirildi")
+                                            AppNotice.show(tr("Uygulama kilidi etkinleştirildi"))
                                         }
                                     }
                                 ) { Text(loc("Kaydet", "Save")) }
@@ -337,11 +337,36 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
         }
 
         item {
+            RoundedCard(
+                contentPadding = PaddingValues(14.dp),
+                onClick = {
+                    val report = com.makay.save.util.SupportBundle.build(
+                        context,
+                        "İndirme kaydı: ${vm.downloads.value.size} · Bağlı oturum: ${vm.sessions.value.count { it.value }}"
+                    )
+                    runCatching { context.startActivity(com.makay.save.util.SupportBundle.shareIntent(context, report)) }
+                }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(loc("Hata raporunu paylaş", "Share error report"), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            loc("Son tanılama günlüklerini paylaş (çerezler ve kişisel veriler hariç)", "Share recent diagnostic logs (cookies and personal data excluded)"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text("Hakkında", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Hakkında"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text("MakaySave · Sürüm ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+                    Text(loc("MakaySave · Sürüm ${BuildConfig.VERSION_NAME}", "MakaySave · Version ${BuildConfig.VERSION_NAME}"), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "MakaySave; Instagram, TikTok, Facebook, X (Twitter), YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat ve diğer sosyal medya platformlarına bağlı değildir. Yalnızca kendi hesabınızdaki ve telif hakkına saygı gösterdiğiniz içerikleri indirin. İçerikleri nasıl kullandığınızdan geliştirici sorumlu değildir.",
@@ -365,7 +390,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
         var text by remember { mutableStateOf(settings.subFolder) }
         AlertDialog(
             onDismissRequest = { folderDialog = false },
-            title = { Text("Kayıt klasörü") },
+            title = { Text(tr("Kayıt klasörü")) },
             text = {
                 Column {
                     Text(
@@ -382,7 +407,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Önizleme: Pictures/${Sanitize.folder(text)}",
+                        loc("Önizleme: Pictures/${Sanitize.folder(text)}", "Preview: Pictures/${Sanitize.folder(text)}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -395,15 +420,15 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     folderDialog = false
                 }) { Text(loc("Kaydet", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("İptal") } }
+            dismissButton = { TextButton(onClick = { folderDialog = false }) { Text(tr("İptal")) } }
         )
     }
 
     if (confirmClearSessions) {
         AlertDialog(
             onDismissRequest = { confirmClearSessions = false },
-            title = { Text("Tüm oturumlar silinsin mi?") },
-            text = { Text("Bağlı hesapların çerezleri silinir. Bu işlem geri alınamaz.") },
+            title = { Text(tr("Tüm oturumlar silinsin mi?")) },
+            text = { Text(tr("Bağlı hesapların çerezleri silinir. Bu işlem geri alınamaz.")) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.clearAllSessions()
@@ -411,22 +436,22 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
                     AppNotice.show("Oturumlar silindi")
                 }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmClearSessions = false }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { confirmClearSessions = false }) { Text(tr("Vazgeç")) } }
         )
     }
     if (confirmClearHistory) {
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
-            title = { Text("Geçmiş silinsin mi?") },
-            text = { Text("çözülen tüm bağlantı kayıtları silinir.") },
+            title = { Text(tr("Geçmiş silinsin mi?")) },
+            text = { Text(tr("çözülen tüm bağlantı kayıtları silinir.")) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.clearHistory()
                     confirmClearHistory = false
-                    AppNotice.show("Geçmiş temizlendi")
+                    AppNotice.show(tr("Geçmiş temizlendi"))
                 }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(tr("Vazgeç")) } }
         )
     }
 }

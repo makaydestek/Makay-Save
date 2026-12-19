@@ -3,8 +3,10 @@ package com.makay.save.ui
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -58,13 +60,19 @@ import org.json.JSONTokener
 fun WebLoginScreen(
     platformId: String,
     onBack: () -> Unit,
-    onLoggedIn: (platformId: String, username: String?) -> Unit,
+    onLoggedIn: (platformId: String, username: String?, verified: Boolean) -> Unit,
     onGuestBrowse: (url: String) -> Unit
 ) {
     val platform = SocialPlatform.fromId(platformId)
     var loading by remember { mutableStateOf(true) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableStateOf(0) }
+    var verifying by remember { mutableStateOf(false) }
+    var verifyError by remember { mutableStateOf<String?>(null) }
+    var sessionDetected by remember { mutableStateOf(false) }
+    // JS köprüsünden gelen doğrulama sonucu (fetch async olduğu için çağrı geri çağrılır)
+    val verifyCallback = remember { java.util.concurrent.atomic.AtomicReference<((Boolean, String?) -> Unit)?>(null) }
+    val verifyToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
 
     fun collectUsername(webView: WebView, callback: (String?) -> Unit) {
         val js = "(function(){try{" +
@@ -81,6 +89,40 @@ fun WebLoginScreen(
                 ?: decoded?.optString("u", "")?.takeIf { it.isNotBlank() }
             callback(uname)
         }
+    }
+
+    /**
+     * WebView içinden gerçek oturum kontrolü: HttpOnly `sessionid` çerezi JS'ten okunamaz,
+     * bu yüzden sayfa içinden kimlik doğrulamalı bir API isteği yapılır (tarayıcı çerezleri
+     * otomatik eklenir). Başarısızsa DOM'da giriş sonrası gezinme öğeleri aranır.
+     * Köprü android.webkit @JavascriptInterface çağrısı ile sonucu geri döndürür.
+     */
+    fun verifyLogin(webView: WebView, onResult: (Boolean, String?) -> Unit) {
+        if (platform.id != "instagram") {
+            onResult(false, null)
+            return
+        }
+        val token = verifyToken.incrementAndGet()
+        verifyCallback.set { ok, user ->
+            if (verifyToken.get() == token) onResult(ok, user)
+        }
+        val js = "(function(){try{" +
+            "if(!window.MakayLogin){return;}" +
+            "fetch('https://www.instagram.com/api/v1/accounts/current_user/?__a=1&__d=dis'," +
+            "{credentials:'include',headers:{'X-IG-App-ID':'936619743392459'}})" +
+            ".then(function(r){return r.text().then(function(t){return {s:r.status,t:t};});})" +
+            ".then(function(x){var u='';try{var j=JSON.parse(x.t);u=(j.user&&j.user.username)||j.username||'';}catch(e){}" +
+            "window.MakayLogin.done(x.s===200&&!!u,u);})" +
+            ".catch(function(){var ok=false;" +
+            "try{ok=!!(!document.querySelector('input[type=password]')&&document.querySelector('a[href*=\"/direct/inbox\"],a[href*=\"/explore/\"],svg[aria-label=Home]'));}catch(e){}" +
+            "window.MakayLogin.done(ok,'');});" +
+            "}catch(e){try{window.MakayLogin.done(false,'');}catch(_){}}})()"
+        webView.evaluateJavascript(js) { }
+        // Yanıt gelmezse 4 sn sonra başarısız say
+        webView.postDelayed({
+            val cb = verifyCallback.getAndSet(null)
+            if (cb != null && verifyToken.get() == token) cb(false, null)
+        }, 4000)
     }
 
     BackHandler(enabled = webViewRef?.canGoBack() == true) {
@@ -133,10 +175,23 @@ fun WebLoginScreen(
                             settings.setSupportZoom(true)
                             settings.builtInZoomControls = true
                             settings.displayZoomControls = false
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.setSupportMultipleWindows(false)
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
                             settings.userAgentString = Http.MOBILE_UA
                             settings.mediaPlaybackRequiresUserGesture = true
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            // Giriş sonrası oturumu JS ile doğrulamak için köprü (yalnızca bu ekranda)
+                            addJavascriptInterface(object {
+                                @JavascriptInterface
+                                fun done(ok: Boolean, user: String?) {
+                                    val cb = verifyCallback.getAndSet(null)
+                                    post { cb?.invoke(ok, user?.takeIf { it.isNotBlank() }) }
+                                }
+                            }, "MakayLogin")
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val scheme = request.url.scheme?.lowercase()
@@ -151,6 +206,13 @@ fun WebLoginScreen(
                                     loading = false
                                     // Oturum çerezlerini kalıcı hale getir (çıkış yapılmadıysa)
                                     runCatching { CookieManager.getInstance().flush() }
+                                    // Her sayfa yüklemesinde çerezleri kavanoza aktar ve oturum göstergesini güncelle
+                                    runCatching {
+                                        val app = com.makay.save.MakaySaveApplication.instance
+                                        com.makay.save.net.WebCookieBridge.syncWebViewToStore(app.sessionStore, platform)
+                                        sessionDetected = app.sessionStore.hasSession(platformId) ||
+                                            com.makay.save.net.WebCookieBridge.hasWebSession(platform)
+                                    }
                                 }
 
                                 override fun shouldInterceptRequest(
@@ -186,20 +248,69 @@ fun WebLoginScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (sessionDetected) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tr("Oturum algılandı ✓"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                verifyError?.let { err ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 Button(
+                    enabled = !verifying,
                     onClick = {
                         val wv = webViewRef
-                        if (wv != null) {
-                            runCatching { CookieManager.getInstance().flush() }
-                            // Giriş tamamlandıysa çerezleri hemen kavanoza aktar (bağlı durumu doğru olsun)
+                        if (wv == null) {
+                            onLoggedIn(platformId, null, false)
+                            return@Button
+                        }
+                        verifying = true
+                        verifyError = null
+                        runCatching { CookieManager.getInstance().flush() }
+                        // Giriş tamamlandıysa çerezleri hemen kavanoza aktar (bağlı durumu doğru olsun)
+                        runCatching {
+                            val app = com.makay.save.MakaySaveApplication.instance
+                            com.makay.save.net.WebCookieBridge.syncWebViewToStore(app.sessionStore, platform)
+                        }
+                        fun finish(verified: Boolean, verifiedUser: String?) {
+                            // Doğrulama sonrası çerezleri bir kez daha senkronla (gecikmeli yazılmış olabilir)
                             runCatching {
                                 val app = com.makay.save.MakaySaveApplication.instance
                                 com.makay.save.net.WebCookieBridge.syncWebViewToStore(app.sessionStore, platform)
                             }
-                            collectUsername(wv) { user -> onLoggedIn(platformId, user) }
+                            val app = com.makay.save.MakaySaveApplication.instance
+                            val linked = app.sessionStore.hasSession(platformId) ||
+                                com.makay.save.net.WebCookieBridge.hasWebSession(platform) ||
+                                verified
+                            if (linked) {
+                                collectUsername(wv) { detected ->
+                                    verifying = false
+                                    onLoggedIn(platformId, verifiedUser ?: detected, verified)
+                                }
+                            } else {
+                                verifying = false
+                                verifyError = tr("Giriş algılanamadı. Lütfen kullanıcı adı ve şifrenizle girişin tamamlandığından emin olup tekrar deneyin.")
+                            }
+                        }
+                        // Önce çerezlerden oturum var mı? Yoksa WebView içinden JS ile doğrula (HttpOnly çerez)
+                        val app = com.makay.save.MakaySaveApplication.instance
+                        val cookieLinked = app.sessionStore.hasSession(platformId) ||
+                            com.makay.save.net.WebCookieBridge.hasWebSession(platform)
+                        if (cookieLinked) {
+                            finish(true, null)
                         } else {
-                            onLoggedIn(platformId, null)
+                            verifyLogin(wv) { ok, user -> finish(ok, user) }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -207,10 +318,10 @@ fun WebLoginScreen(
                 ) {
                     Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Hazırım, hesabım bağlandı", fontWeight = FontWeight.SemiBold)
+                    Text(if (verifying) loc("Oturum kontrol ediliyor…", "Checking session…") else tr("Hazırım, hesabım bağlandı"), fontWeight = FontWeight.SemiBold)
                 }
                 SecondaryButton(
-                    text = "Giriş gerektirmeyen bağlantıyı gizli tarayıcıda aç",
+                    text = tr("Giriş gerektirmeyen bağlantıyı gizli tarayıcıda aç"),
                     onClick = { onGuestBrowse(platform.webOrigin.ifEmpty { "https://www.instagram.com" }) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -387,7 +498,7 @@ fun WebBrowseScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Gizli Tarayıcı — ${LinkUtils.parseLink(lastPageUrl).platform.displayName}",
+                        loc("Gizli Tarayıcı — ${LinkUtils.parseLink(lastPageUrl).platform.displayName}", "Private Browser — ${LinkUtils.parseLink(lastPageUrl).platform.displayName}"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

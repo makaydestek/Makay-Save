@@ -75,14 +75,14 @@ fun DownloadsScreen(vm: SaveViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = "İndirilenler",
+            title = tr("İndirilenler"),
             actions = {
                 if (doneCount > 0) {
-                    SecondaryButton(text = "ZIP", icon = AppIcons.Download, onClick = {
+                    SecondaryButton(text = tr("ZIP"), icon = AppIcons.Download, onClick = {
                         zipBusy = true
                         scope.launch {
                             val zipResult = com.makay.save.worker.ZipAssistant.archiveDone(context, vm.downloadsRepo) { total, done ->
-                                AppNotice.show("ZIP arşivleniyor: $done/$total")
+                                AppNotice.show(com.makay.save.util.Lang.t("ZIP arşivleniyor: $done/$total", "Archiving ZIP: $done/$total"))
                             }
                             zipBusy = false
                             AppNotice.show(zipResult.message)
@@ -98,10 +98,10 @@ fun DownloadsScreen(vm: SaveViewModel) {
             onClick = { openFolder(context, settings.subFolder, logger = { AppNotice.show(it) }) }
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcons.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(AppIcons.FolderOpen, contentDescription = tr("Klasörü aç"), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Kayıt klasörü", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Kayıt klasörü"), fontWeight = FontWeight.SemiBold)
                     Text(
                         "Pictures/${settings.subFolder} · Movies/${settings.subFolder} · Music/${settings.subFolder}",
                         style = MaterialTheme.typography.bodySmall,
@@ -109,7 +109,7 @@ fun DownloadsScreen(vm: SaveViewModel) {
                         maxLines = 2
                     )
                 }
-                Text("Aç", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(tr("Aç"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -117,18 +117,18 @@ fun DownloadsScreen(vm: SaveViewModel) {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item { Pill(text = "Tümü (${records.size})", selected = filter == "all", onClick = { filter = "all" }) }
-            item { Pill(text = "İndiriliyor ($activeCount)", selected = filter == DownloadRecord.STATUS_RUNNING, onClick = { filter = DownloadRecord.STATUS_RUNNING }) }
-            item { Pill(text = "Tamamlandı ($doneCount)", selected = filter == DownloadRecord.STATUS_DONE, onClick = { filter = DownloadRecord.STATUS_DONE }) }
-            item { Pill(text = "Başarısız ($failedCount)", selected = filter == DownloadRecord.STATUS_FAILED, onClick = { filter = DownloadRecord.STATUS_FAILED }) }
+            item { Pill(text = loc("Tümü (${records.size})", "All (${records.size})"), selected = filter == "all", onClick = { filter = "all" }) }
+            item { Pill(text = loc("İndiriliyor ($activeCount)", "Downloading ($activeCount)"), selected = filter == DownloadRecord.STATUS_RUNNING, onClick = { filter = DownloadRecord.STATUS_RUNNING }) }
+            item { Pill(text = loc("Tamamlandı ($doneCount)", "Completed ($doneCount)"), selected = filter == DownloadRecord.STATUS_DONE, onClick = { filter = DownloadRecord.STATUS_DONE }) }
+            item { Pill(text = loc("Başarısız ($failedCount)", "Failed ($failedCount)"), selected = filter == DownloadRecord.STATUS_FAILED, onClick = { filter = DownloadRecord.STATUS_FAILED }) }
         }
         Spacer(Modifier.height(8.dp))
 
         if (recordIdsIsEmpty(filtered)) {
             EmptyState(
                 icon = AppIcons.Download,
-                title = "Henüz indirilen medya yok",
-                subtitle = "Ana sayfadan bir bağlantı çözüp medya seçin; indirilenler burada listelenir."
+                title = tr("Henüz indirilen medya yok"),
+                subtitle = tr("Ana sayfadan bir bağlantı çözüp medya seçin; indirilenler burada listelenir.")
             )
         } else {
             LazyColumn(
@@ -188,7 +188,7 @@ private fun DownloadRow(
                                 .addHeader("User-Agent", Http.MOBILE_UA)
                                 .addHeader("Referer", record.permalink ?: platform.webOrigin)
                                 .crossfade(true).build(),
-                            contentDescription = null,
+                            contentDescription = tr("Önizleme"),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -217,11 +217,11 @@ private fun DownloadRow(
                         Text(platform.emoji, style = MaterialTheme.typography.labelSmall)
                         Text(
                             when {
-                                done -> "Tamamlandı · ${FormatUtils.bytes(record.sizeBytes)}"
+                                done -> loc("Tamamlandı · ${FormatUtils.bytes(record.sizeBytes)}", "Completed · ${FormatUtils.bytes(record.sizeBytes)}")
                                 running && record.status == DownloadRecord.STATUS_QUEUED -> "Sırada bekliyor…"
-                                running -> "İndiriliyor · %$progress"
+                                running -> loc("İndiriliyor · %$progress", "Downloading · %$progress")
                                 record.status == DownloadRecord.STATUS_CANCELLED -> "İptal edildi"
-                                else -> "Hata: ${record.error?.take(60) ?: "bilinmiyor"}"
+                                else -> loc("Hata: ${record.error?.take(60) ?: "bilinmiyor"}", "Error: ${record.error?.take(60) ?: "unknown"}")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = when {
@@ -236,10 +236,10 @@ private fun DownloadRow(
                 }
                 // Eylemler
                 when {
-                    running -> IconButtonCompact(AppIcons.Cancel, "İptal", onCancel, MaterialTheme.colorScheme.error)
-                    done -> IconButtonCompact(AppIcons.CheckCircle, "Aç", onOpen, MaterialTheme.colorScheme.secondary)
+                    running -> IconButtonCompact(AppIcons.Cancel, tr("İptal"), onCancel, MaterialTheme.colorScheme.error)
+                    done -> IconButtonCompact(AppIcons.CheckCircle, tr("Aç"), onOpen, MaterialTheme.colorScheme.secondary)
                     else -> {
-                        IconButtonCompact(AppIcons.Refresh, "Tekrar dene", onRetry, MaterialTheme.colorScheme.primary)
+                        IconButtonCompact(AppIcons.Refresh, tr("Tekrar dene"), onRetry, MaterialTheme.colorScheme.primary)
                         IconButtonCompact(AppIcons.Delete, "Sil", onRemove, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -300,7 +300,7 @@ fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) ->
         if (path.startsWith("/")) {
             val file = java.io.File(path)
             if (!file.exists()) {
-                logger("Dosya bulunamadı: $path")
+                logger(com.makay.save.util.Lang.t("Dosya bulunamadı: $path", "File not found: $path"))
                 return
             }
             uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
@@ -318,8 +318,8 @@ fun openDownloaded(context: Context, record: DownloadRecord, logger: (String) ->
             setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Aç"))
-    }.onFailure { logger("Açılamadı: ${it.message}") }
+        context.startActivity(Intent.createChooser(intent, tr("Aç")))
+    }.onFailure { logger(com.makay.save.util.Lang.t("Açılamadı: ${it.message}", "Could not open: ${it.message}")) }
 }
 
 /** MediaStore koleksiyonunda dosya adına göre içerik URI'si arar. */
@@ -359,7 +359,7 @@ fun openFolder(context: Context, folder: String, logger: (String) -> Unit) {
         runCatching {
             val uri = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { e -> logger("Klasör açılamadı: ${e.message}") }
+        }.onFailure { e -> logger(com.makay.save.util.Lang.t("Klasör açılamadı: ${e.message}", "Could not open folder: ${e.message}")) }
     }
 }
 

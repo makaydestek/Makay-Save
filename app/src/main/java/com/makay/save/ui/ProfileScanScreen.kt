@@ -132,8 +132,8 @@ fun ProfileScanScreen(
                     )
                     val stopReason = com.makay.save.util.ProfileScanPolicy.stopReason(scrollStep, stagnantSteps, foundCount)
                     Text(
-                        if (stopReason != null) "$stopReason — $foundCount gönderi bulundu"
-                        else "Aşağı kaydırılıyor — $foundCount gönderi bulundu ($scrollStep/$maxScrollSteps)",
+                        if (stopReason != null) loc("$stopReason — $foundCount gönderi bulundu", "Done — $foundCount posts found")
+                        else loc("Aşağı kaydırılıyor — $foundCount gönderi bulundu ($scrollStep/$maxScrollSteps)", "Scrolling — $foundCount posts found ($scrollStep/$maxScrollSteps)"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -226,7 +226,7 @@ fun ProfileScanScreen(
                 ) {
                     Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Tamamla ($foundCount gönderi)", fontWeight = FontWeight.SemiBold)
+                    Text(loc("Tamamla ($foundCount gönderi)", "Finish ($foundCount posts)"), fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -19,12 +19,12 @@ import kotlin.concurrent.read
 import kotlin.concurrent.write
 
 /**
- * Dosya tabanlÄ±, iÅŸlem-gÃ¼venli JSON deposu (Room'a alternatif hafif kalÄ±cÄ±lÄ±k).
+ * Dosya tabanlı, işlem-güvenli JSON deposu (Room'a alternatif hafif kalıcılık).
  *
- * Atomik yazma: veri Ã¶nce `*.tmp` dosyasÄ±na yazÄ±lÄ±r ve `fsync` ile diske oturtulur;
- * Ã¶nceki saÄŸlam dosya `*.bak` olarak saklanÄ±r; sonra tek adÄ±mda atomik taÅŸÄ±ma yapÄ±lÄ±r.
- * Okuamada bozulma olursa `*.bak` denenir, bozuk dosya `*.corrupt` olarak saklanÄ±r.
- * (Eski sÃ¼rÃ¼m Ã¶nce hedefi silip sonra rename deniyordu; arada Ã§Ã¶kme tÃ¼m kayÄ±tlarÄ± siliyordu.)
+ * Atomik yazma: veri önce `*.tmp` dosyasına yazılır ve `fsync` ile diske oturtulur;
+ * önceki sağlam dosya `*.bak` olarak saklanır; sonra tek adımda atomik taşıma yapılır.
+ * Okuamada bozulma olursa `*.bak` denenir, bozuk dosya `*.corrupt` olarak saklanır.
+ * (Eski sürüm önce hedefi silip sonra rename deniyordu; arada çökme tüm kayıtları siliyordu.)
  */
 class JsonFileStore<T>(
     context: Context,
@@ -42,8 +42,8 @@ class JsonFileStore<T>(
     private val lock = ReentrantReadWriteLock()
 
     /**
-     * Okur. Eski sÃ¼rÃ¼m (ham biÃ§im veya dÃ¼ÅŸÃ¼k ÅŸema) baÅŸarÄ±yla Ã§Ã¶zÃ¼lÃ¼rse dosya yeni zarf
-     * biÃ§iminde yeniden yazÄ±lÄ±r. Gelecek sÃ¼rÃ¼m dosyasÄ±na DOKUNULMAZ (veri kaybÄ± olmasÄ±n).
+     * Okur. Eski sürüm (ham biçim veya düşük şema) başarıyla çözülürse dosya yeni zarf
+     * biçiminde yeniden yazılır. Gelecek sürüm dosyasına DOKUNULMAZ (veri kaybı olmasın).
      */
     fun read(): T? {
         var upgradedValue: T? = null
@@ -56,14 +56,14 @@ class JsonFileStore<T>(
             if (backup.exists()) {
                 val b = readFrom(backup, allowUpgradeWrite = false)
                 if (b != null) {
-                    SoftErrorLogger.warn("JsonFileStore", "$fileName bozuk; yedekten kurtarÄ±ldÄ±")
+                    SoftErrorLogger.warn("JsonFileStore", "$fileName bozuk; yedekten kurtarıldı")
                     upgradedValue = b.upgrade
                     return@read b.value
                 }
             }
             null
         }
-        // YÃ¼kseltilen veriyi zarf biÃ§iminde diske yaz (kilit dÄ±ÅŸÄ±nda gÃ¼venli)
+        // Yükseltilen veriyi zarf biçiminde diske yaz (kilit dışında güvenli)
         upgradedValue?.let { v -> write(v) }
         return value
     }
@@ -77,19 +77,19 @@ class JsonFileStore<T>(
             if (text.isBlank()) return ReadResult<T>(null)
             val decoded = JsonStoreSchema.decode(text, schemaVersion, migrate)
             if (decoded == null) {
-                SoftErrorLogger.warn("JsonFileStore", "${f.name} ÅŸema Ã§Ã¶zÃ¼mlemesi baÅŸarÄ±sÄ±z")
+                SoftErrorLogger.warn("JsonFileStore", "${f.name} şema çözümlemesi başarısız")
                 if (f == file) runCatching { f.copyTo(corrupt, overwrite = true) }
                 return ReadResult<T>(null)
             }
             if (decoded.futureVersion) {
-                SoftErrorLogger.warn("JsonFileStore", "${f.name} daha yeni ÅŸema sÃ¼rÃ¼mÃ¼ (${decoded.fromVersion}); dokunulmuyor")
+                SoftErrorLogger.warn("JsonFileStore", "${f.name} daha yeni şema sürümü (${decoded.fromVersion}); dokunulmuyor")
                 return ReadResult<T>(null)
             }
             val data = decoded.data ?: return ReadResult<T>(null)
             val value: T = gson.fromJson<T>(data, type.type)
             ReadResult<T>(value, upgrade = if (decoded.upgraded && allowUpgradeWrite) value else null)
         } catch (e: Exception) {
-            SoftErrorLogger.warn("JsonFileStore", "${f.name} okunamadÄ±", e)
+            SoftErrorLogger.warn("JsonFileStore", "${f.name} okunamadı", e)
             if (f == file) runCatching { f.copyTo(corrupt, overwrite = true) }
             ReadResult<T>(null)
         }
@@ -104,13 +104,13 @@ class JsonFileStore<T>(
                 out.flush()
                 runCatching { out.fd.sync() }
             }
-            // Ã–nceki saÄŸlam dosyayÄ± yedekle (atomik taÅŸÄ±madan Ã¶nce)
+            // Önceki sağlam dosyayı yedekle (atomik taşımadan önce)
             if (file.exists() && file.length() > 0) {
                 runCatching { file.copyTo(backup, overwrite = true) }
             }
             moveAtomically(tmp, file)
         } catch (e: Exception) {
-            SoftErrorLogger.warn("JsonFileStore", "$fileName yazÄ±lamadÄ±", e)
+            SoftErrorLogger.warn("JsonFileStore", "$fileName yazılamadı", e)
             runCatching { tmp.delete() }
         }
     }
@@ -123,7 +123,7 @@ class JsonFileStore<T>(
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
         } catch (e: Exception) {
-            // ATOMIC_MOVE desteklenmezse: renameTo (Android/Linux'te mevcut hedefin Ã¼zerine atomik taÅŸÄ±r)
+            // ATOMIC_MOVE desteklenmezse: renameTo (Android/Linux'te mevcut hedefin üzerine atomik taşır)
             if (!src.renameTo(dst)) {
                 src.copyTo(dst, overwrite = true)
                 src.delete()
@@ -134,7 +134,7 @@ class JsonFileStore<T>(
     fun exists(): Boolean = file.exists() || backup.exists()
 }
 
-/** Ä°ndirme kayÄ±tlarÄ± deposu: kalÄ±cÄ± JSON dosyasÄ± + canlÄ± StateFlow. */
+/** İndirme kayıtları deposu: kalıcı JSON dosyası + canlı StateFlow. */
 class DownloadsRepository private constructor(context: Context) {
 
     private val store = JsonFileStore(context, "downloads.json", object : TypeToken<List<DownloadRecord>>() {})
@@ -146,8 +146,8 @@ class DownloadsRepository private constructor(context: Context) {
         private var instance: DownloadsRepository? = null
 
         /**
-         * Tekil Ã¶rnek: UI (SaveViewModel) ve indirme motoru aynÄ± StateFlow'u gÃ¶rsÃ¼n.
-         * Ä°ki ayrÄ± Ã¶rnek oluÅŸursa motorun gÃ¼ncellediÄŸi kayÄ±tlar arayÃ¼zde gÃ¶rÃ¼nmez.
+         * Tekil örnek: UI (SaveViewModel) ve indirme motoru aynı StateFlow'u görsün.
+         * İki ayrı örnek oluşursa motorun güncellediği kayıtlar arayüzde görünmez.
          */
         fun get(context: Context): DownloadsRepository =
             instance ?: synchronized(this) {
@@ -164,8 +164,8 @@ class DownloadsRepository private constructor(context: Context) {
     }
 
     /**
-     * Yeni kayÄ±tlarÄ± ekler; aynÄ± URL zaten kuyrukta/indiriliyor/tamamlandÄ±ysa Ã§ift eklenmez.
-     * @return gerÃ§ekten eklenen kayÄ±t sayÄ±sÄ±
+     * Yeni kayıtları ekler; aynı URL zaten kuyrukta/indiriliyor/tamamlandıysa çift eklenmez.
+     * @return gerçekten eklenen kayıt sayısı
      */
     fun addAll(newRecords: List<DownloadRecord>): Int {
         if (newRecords.isEmpty()) return 0
@@ -234,8 +234,8 @@ class DownloadsRepository private constructor(context: Context) {
     fun getActive(): List<DownloadRecord> =
         _records.value.filter { it.status == DownloadRecord.STATUS_RUNNING || it.status == DownloadRecord.STATUS_QUEUED }
 
-    /** Uygulama yeniden aÃ§Ä±lÄ±rken "running" kalmÄ±ÅŸ kayÄ±tlarÄ± kuyruÄŸa geri koyar.
-     *  Ä°lerleme baytlarÄ± korunur: kÄ±smi .part dosyasÄ± varsa indirme kaldÄ±ÄŸÄ± yerden sÃ¼rer. */
+    /** Uygulama yeniden açılırken "running" kalmış kayıtları kuyruğa geri koyar.
+     *  İlerleme baytları korunur: kısmi .part dosyası varsa indirme kaldığı yerden sürer. */
     fun requeueInterrupted(): Int {
         var count = 0
         _records.update { current ->
@@ -251,7 +251,7 @@ class DownloadsRepository private constructor(context: Context) {
     }
 }
 
-/** Ã‡Ã¶zÃ¼len baÄŸlantÄ± geÃ§miÅŸi. */
+/** Çözülen bağlantı geçmişi. */
 class HistoryRepository(context: Context) {
 
     private val store = JsonFileStore(context, "history.json", object : TypeToken<List<ResolvedLinkRecord>>() {})
@@ -282,7 +282,7 @@ class HistoryRepository(context: Context) {
 }
 
 /**
- * Ayarlar deposu: uygulama genelinde tekil; deÄŸiÅŸiklikler anÄ±nda akÄ±ÅŸa yansÄ±r.
+ * Ayarlar deposu: uygulama genelinde tekil; değişiklikler anında akışa yansır.
  */
 class AppSettingsStore private constructor(context: Context) {
 
@@ -348,5 +348,5 @@ class AppSettingsStore private constructor(context: Context) {
     }
 }
 
-/** IO dispatcher Ã¼zerinde gÃ¼venli Ã§aÄŸrÄ±. */
+/** IO dispatcher üzerinde güvenli çağrı. */
 suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }

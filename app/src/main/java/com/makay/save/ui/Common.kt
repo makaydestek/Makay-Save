@@ -72,7 +72,12 @@ fun RoundedCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         if (onClick != null) {
-            Box(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onClick)
+                    .tvFocusFrame(corner = 16.dp)
+            ) {
                 Box(Modifier.padding(contentPadding)) { content() }
             }
         } else {
@@ -94,7 +99,7 @@ fun PrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().height(52.dp).tvFocusFrame(corner = 14.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = container),
         contentPadding = PaddingValues(horizontal = 16.dp)
@@ -107,7 +112,7 @@ fun PrimaryButton(
             )
             Spacer(Modifier.width(10.dp))
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) // dekoratif: yanında metin var
             Spacer(Modifier.width(8.dp))
         }
         Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -125,12 +130,12 @@ fun SecondaryButton(
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(48.dp).tvFocusFrame(corner = 12.dp),
         shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(horizontal = 12.dp)
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) // dekoratif: yanında metin var
             Spacer(Modifier.width(6.dp))
         }
         Text(text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -158,7 +163,8 @@ fun CircleIcon(
     tint: Color,
     background: Color = tint.copy(alpha = 0.14f),
     size: Dp = 44.dp,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    contentDescription: String? = null
 ) {
     Surface(
         shape = CircleShape,
@@ -168,7 +174,7 @@ fun CircleIcon(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
+            Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.5f))
         }
     }
 }

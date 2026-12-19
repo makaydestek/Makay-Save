@@ -116,7 +116,7 @@ fun AppLockScreen(onSuccess: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("PIN") },
+                label = { Text(tr("PIN")) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 shape = RoundedCornerShape(14.dp),

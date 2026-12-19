@@ -3,6 +3,40 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.13] - 2026-12-19
+
+### Düzeltilen
+- **Instagram hesap girişinde "oturum bulunamadı" sorunu**: Giriş sonrası "Hazırım" butonu artık
+  oturumu hem çerezlerden hem de WebView içinden kimlik doğrulamalı bir API isteğiyle (`fetch` +
+  `@JavascriptInterface` köprüsü, HttpOnly `sessionid` erişimi için) doğrular. Doğrulama
+  başarısızsa giriş ekranından çıkılmaz; açık hata mesajı gösterilir. Çerez senkronizasyonu
+  sonrası "Oturum algılandı ✓" göstergesi eklendi.
+- Çerez köprüsü (`WebCookieBridge`) artık `flush()` sonrası tüm alan adı varyantlarını
+  (`www/çıplak/m/i.instagram.com`, giriş yolu) tarar; kurumsal/alt alan adı çerezleri kaçmaz.
+- WebView giriş ekranı sertleştirildi: `javaScriptCanOpenWindowsAutomatically`, `mixedContentMode`,
+  `allowFileAccess=false`, `allowContentAccess=false`.
+- Instagram `oturum doğrulaması` sonrası çerezlerin aktarılamadığı durum için ayrı bilgilendirme.
+
+### Eklenen (P2)
+- **Yerelleştirme**: ~70 hardcoded Türkçe arayüz metni `tr(...)` / `loc(...)` çağrılarına taşındı;
+  `L10n.en` tablosuna eksik çeviriler eklendi (Ayarlar, Hesaplar, İndirilenler, Bağlantı Sonucu,
+  Ana Sayfa, Galeri, Geçmiş, Profil Tarama, SaveViewModel bildirimleri). EN modu artık tutarlı.
+- **Erişilebilirlik**: Klasör/kapak/önizleme/sil/ara ikonlarına `contentDescription` eklendi;
+  `CircleIcon` tıklanabilir olduğunda açıklama parametresi alıyor; dekoratif ikonlar belgelendi.
+- **Hata raporu dışa aktarma**: `SoftErrorLogger` son 200 tanılama kaydını halka tamponda tutar;
+  Ayarlar → "Hata raporunu paylaş" sürüm/cihaz bilgisi + günlükleri paylaşır. `SupportBundle`
+  URL'leri kısaltır, `sessionid`/`auth_token` gibi değerleri maskeler.
+- **TV odak desteği**: `tvFocusFrame` artık gerçek odak durumunu izliyor (eski interaction
+  kaynağı bağlı değildi); tıklanabilir kartlar, birincil/ikincil düğmeler D-pad odada mavi
+  çerçeve veya vurgu alır.
+- **Mağaza/lisans belgeleri**: `LICENSE`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md`,
+  `docs/PLAY-STORE.md` (Play Console kontrol listesi, Data Safety özeti, izin notları).
+- Bozuk emoji karakterleri (`LinkResultScreen`) düzeltildi; `AppSettingsStore` yorumlarındaki
+  mojibake giderildi.
+
+### Testler
+- `SupportBundleTest` eklendi — toplam 145 birim testi.
+
 ## [1.0.12] - 2026-12-19
 
 ### Eklenen

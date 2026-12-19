@@ -105,7 +105,7 @@ fun HomeScreen(
         item {
             GradientBanner(
                 title = "MakaySave",
-                subtitle = "Instagram ve diğer sosyal medya uygulamalarından fotoğraf ve video kaydedin"
+                subtitle = tr("Instagram ve diğer sosyal medya uygulamalarından fotoğraf ve video kaydedin")
             )
         }
 
@@ -132,7 +132,7 @@ fun HomeScreen(
                         value = state.inputUrl,
                         onValueChange = { vm.setInputUrl(it) },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("https://www.instagram.com/p/... veya profil bağlantısı", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text(tr("https://www.instagram.com/p/... veya profil bağlantısı"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         trailingIcon = {
                             if (state.inputUrl.isNotEmpty()) {
                                 IconButton(onClick = { vm.clearInput() }) {
@@ -157,7 +157,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(
-                            text = "Yapıştır",
+                            text = tr("Yapıştır"),
                             icon = AppIcons.ContentPaste,
                             onClick = {
                                 val cm = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -172,7 +172,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(6.dp))
                         val sl = LinkUtils.parseLink(suggestion)
                         SurfaceSuggestionRow(
-                            text = "Panoda ${sl.platform.displayName} bağlantısı var: ${sl.kind.label}",
+                            text = loc("Panoda ${sl.platform.displayName} bağlantısı var: ${sl.kind.label}", "Clipboard has a ${sl.platform.displayName} link: ${sl.kind.label}"),
                             action = "Yapıştır",
                             onClick = {
                                 vm.pasteFromClipboard(suggestion)
@@ -216,7 +216,7 @@ fun HomeScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionHeader("Son bağlantılar", "Tekrar çözmek için dokun", modifier = Modifier.weight(1f))
-                    SecondaryButton(text = "Tümü", icon = AppIcons.History, onClick = onOpenHistory)
+                    SecondaryButton(text = tr("Tümü"), icon = AppIcons.History, onClick = onOpenHistory)
                 }
             }
             item {
@@ -226,7 +226,7 @@ fun HomeScreen(
                             emoji = SocialPlatform.fromId(record.platformId).emoji,
                             platformName = SocialPlatform.fromId(record.platformId).displayName,
                             title = record.title ?: record.url,
-                            subtitle = "${record.kind.lowercase()} · ${record.mediaCount} medya · ${FormatUtils.relativeTime(record.timestamp)}",
+                            subtitle = loc("${record.kind.lowercase()} · ${record.mediaCount} medya · ${FormatUtils.relativeTime(record.timestamp)}", "${record.kind.lowercase()} · ${record.mediaCount} media · ${FormatUtils.relativeTime(record.timestamp)}"),
                             onClick = {
                                 vm.pasteFromClipboard(record.url)
                                 onAnalyze(record.url)
@@ -243,7 +243,7 @@ fun HomeScreen(
                     Text("🔐", style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Hesap bağla (giriş gerektiren içerikler)", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Hesap bağla (giriş gerektiren içerikler)"), fontWeight = FontWeight.SemiBold)
                         Text(
                             "Instagram, TikTok, Facebook, X, YouTube ve daha fazlası — girişi gizli tarayıcıda yap, cihazda güvenle sakla.",
                             style = MaterialTheme.typography.bodySmall,

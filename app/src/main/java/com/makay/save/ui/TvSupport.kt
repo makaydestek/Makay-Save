@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -40,13 +41,12 @@ fun rememberTvFocusRequester(): FocusRequester = remember { FocusRequester() }
 /** TV modunda D-pad odak çerçevesi (dolgu + kenarlık). */
 fun Modifier.tvFocusFrame(corner: Dp = 12.dp, accent: Color = Color(0xFF3F8CFF)): Modifier = composed {
     if (!LocalIsTvMode.current) return@composed this
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    var isFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
     this
-        .onFocusChanged { }
+        .onFocusChanged { isFocused = it.isFocused }
         .border(
-            width = if (focused) 3.dp else 1.dp,
-            color = if (focused) accent else Color.Transparent,
+            width = if (isFocused) 3.dp else 1.dp,
+            color = if (isFocused) accent else Color.Transparent,
             shape = RoundedCornerShape(corner)
         )
 }

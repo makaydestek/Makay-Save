@@ -142,7 +142,7 @@ fun MediaViewerScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Text("Video yükleniyor…", color = Color.White.copy(alpha = 0.7f))
+                        Text(tr("Video yükleniyor…"), color = Color.White.copy(alpha = 0.7f))
                     }
                 }
                 MediaType.AUDIO -> {
@@ -182,7 +182,7 @@ fun MediaViewerScreen(
                             item.copy(url = current.url, type = current.type), sourceUrl
                         )
                         vm.engine.enqueue(listOf(record))
-                        AppNotice.show("İndirme başlatıldı")
+                        AppNotice.show(tr("İndirme başlatıldı"))
                     },
                     modifier = Modifier.weight(1f)
                 )

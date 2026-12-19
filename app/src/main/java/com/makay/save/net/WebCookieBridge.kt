@@ -20,6 +20,7 @@ object WebCookieBridge {
 
     /** WebView çerezlerini [SessionStore] (cookie jar) içine kopyalar ve diske yazar. */
     fun syncWebViewToStore(sessionStore: SessionStore, platform: SocialPlatform): Int {
+        runCatching { CookieManager.getInstance().flush() }
         val jar = sessionStore.cookieJar()
         var imported = 0
         origins(platform).forEach { origin ->
@@ -66,9 +67,26 @@ object WebCookieBridge {
         return parsed.size
     }
 
+    /**
+     * Çerez okunacak kökenler: ana alan adının tüm varyantları (www/çıplak/m) ve `i.`
+     * alt alanı. Instagram `sessionid` çerezini `.instagram.com` alan adına yazar; yalnızca
+     * `www.instagram.com` sorgulamak bazı WebView sürümlerinde oturum çerezini kaçırabilir.
+     */
     private fun origins(platform: SocialPlatform): List<String> {
         val base = platform.webOrigin.ifEmpty { return emptyList() }
-        return listOf(base, base.replace("://www.", "://")).filter { it.startsWith("http") }.distinct()
+        val hosts = webSessionHosts(platform)
+        val list = mutableListOf<String>()
+        hosts.forEach { h ->
+            list.add("https://$h/")
+            list.add("https://$h")
+        }
+        list.add(base)
+        list.add(base.replace("://www.", "://"))
+        if (base.contains("instagram.com")) {
+            list.add("https://www.instagram.com/accounts/login/")
+            list.add("https://i.instagram.com/")
+        }
+        return list.filter { it.startsWith("http") }.distinct()
     }
 
     /**

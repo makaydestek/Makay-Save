@@ -69,12 +69,12 @@ fun LinkResultScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = result?.username?.let { "@$it" } ?: result?.platform?.displayName ?: "Sonuç",
+            title = result?.username?.let { "@$it" } ?: result?.platform?.displayName ?: loc("Sonuç", "Result"),
             onBack = onBack,
             actions = {
                 if (result != null) {
                     IconButton(onClick = { onOpenWebBrowse(result.sourceUrl) }) {
-                        Icon(AppIcons.Public, contentDescription = "Gizli tarayıcıda aç")
+                        Icon(AppIcons.Public, contentDescription = tr("Gizli tarayıcıda aç"))
                     }
                 }
             }
@@ -86,7 +86,7 @@ fun LinkResultScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(12.dp))
-                        Text("Medya aranıyor…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Medya aranıyor…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -94,8 +94,8 @@ fun LinkResultScreen(
             result == null -> {
                 EmptyState(
                     icon = AppIcons.Download,
-                    title = "Sonuç yok",
-                    subtitle = "Ana sayfadan bir bağlantı çözün."
+                    title = tr("Sonuç yok"),
+                    subtitle = tr("Ana sayfadan bir bağlantı çözün.")
                 )
             }
 
@@ -105,26 +105,26 @@ fun LinkResultScreen(
                     CircleIcon(AppIcons.Lock, tint = MaterialTheme.colorScheme.tertiary, size = 72.dp)
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        if (result.requiresLogin) "Bu içerik giriş gerektiriyor" else (result.errorMessage ?: "Medya bulunamadı"),
+                        if (result.requiresLogin) tr("Bu içerik giriş gerektiriyor") else (result.errorMessage ?: tr("Medya bulunamadı")),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        result.problemHint ?: "Gizli tarayıcıda hesabınızla giriş yapıp sayfayı açabilir ya da Hesaplar sekmesinden hesabınızı bağlayabilirsiniz.",
+                        result.problemHint ?: loc("Gizli tarayıcıda hesabınızla giriş yapıp sayfayı açabilir ya da Hesaplar sekmesinden hesabınızı bağlayabilirsiniz.", "Sign in with your account in the private browser and open the page, or connect your account from the Accounts tab."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
 
                     PrimaryButton(
-                        text = "Gizli tarayıcıda aç (giriş yap → medyayı topla)",
+                        text = tr("Gizli tarayıcıda aç (giriş yap → medyayı topla)"),
                         icon = AppIcons.Public,
                         onClick = { onOpenWebBrowse(result.sourceUrl) }
                     )
                     Spacer(Modifier.height(8.dp))
                     SecondaryButton(
-                        text = "Hesap bağla",
+                        text = tr("Hesap bağla"),
                         icon = AppIcons.Lock,
                         onClick = onOpenAccounts,
                         modifier = Modifier.fillMaxWidth()
@@ -132,7 +132,7 @@ fun LinkResultScreen(
                     val problem = com.makay.save.parser.ExtractionProblem.entries.firstOrNull { it.name == result.problemCode }
                     if (problem != null) {
                         Spacer(Modifier.height(10.dp))
-                        Text("Teşhis: ${problem.name}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(loc("Teşhis: ${problem.name}", "Diagnosis: ${problem.name}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -153,7 +153,7 @@ fun LinkResultScreen(
                             PlatformBadge(result.platform.emoji, result.platform.displayName, result.platform.accentColor)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "${result.items.size} medya bulundu" + if (result.requiresLogin) " · giriş gerekebilir" else "",
+                                loc("${result.items.size} medya bulundu", "${result.items.size} media found") + if (result.requiresLogin) loc(" · giriş gerekebilir", " · login may be required") else "",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -172,7 +172,7 @@ fun LinkResultScreen(
                         // Tür filtreleri
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item {
-                                Pill(text = "Tümü (${result.items.size})", selected = state.filterType == null, onClick = { vm.setFilter(null) })
+                                Pill(text = loc("Tümü (${result.items.size})", "All (${result.items.size})"), selected = state.filterType == null, onClick = { vm.setFilter(null) })
                             }
                             items(availableTypes) { type ->
                                 Pill(text = typeFilterLabel(type), selected = state.filterType == type, onClick = { vm.setFilter(type) })
@@ -185,7 +185,7 @@ fun LinkResultScreen(
                             SecondaryButton(text = loc("Seçimi temizle", "Clear selection"), onClick = { vm.clearSelection() })
                             Spacer(Modifier.weight(1f))
                             Text(
-                                "${state.selectedIds.count { id -> visible.any { it.id == id } }} seçili",
+                                loc("${state.selectedIds.count { id -> visible.any { it.id == id } }} seçili", "${state.selectedIds.count { id -> visible.any { it.id == id } }} selected"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -201,7 +201,7 @@ fun LinkResultScreen(
                             item {
                                 RoundedCard(contentPadding = PaddingValues(10.dp)) {
                                     Text(
-                                        "Her öğe bir gönderi bağlantısıdır. İndirmek için gönderinin içinde \"medyayı seç\" adımına geçeceksiniz — tek tek ya da toplu seçim yapabilirsiniz.",
+                                        loc("Her öğe bir gönderi bağlantısıdır. İndirmek için gönderinin içinde \"medyayı seç\" adımına geçeceksiniz — tek tek ya da toplu seçim yapabilirsiniz.", "Each item is a post link. To download, open the post and pick media — one by one or in bulk."),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -250,14 +250,14 @@ fun LinkResultScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         PrimaryButton(
-                            text = "Seçilenleri İndir (${state.selectedIds.count { id -> visible.any { it.id == id } }})",
+                            text = loc("Seçilenleri İndir (${state.selectedIds.count { id -> visible.any { it.id == id } }})", "Download selected (${state.selectedIds.count { id -> visible.any { it.id == id } }})"),
                             icon = AppIcons.Download,
                             enabled = state.selectedIds.any { id -> visible.any { it.id == id } },
                             onClick = { vm.downloadSelected(all = false) },
                             modifier = Modifier.weight(1f)
                         )
                         SecondaryButton(
-                            text = "Tümü",
+                            text = tr("Tümü"),
                             onClick = { vm.downloadSelected(all = true) }
                         )
                     }
@@ -275,7 +275,7 @@ fun LinkResultScreen(
 }
 
 private fun typeFilterLabel(type: MediaType): String = when (type) {
-    MediaType.PHOTO -> "Fotoğraf"
+    MediaType.PHOTO -> tr("Fotoğraf")
     MediaType.VIDEO -> "Video"
     MediaType.GIF -> "GIF"
     MediaType.AUDIO -> "Ses"
@@ -326,7 +326,7 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                         .clickable(onClick = onOpen)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text("⤢ Önizle", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Text(loc("⤢ Önizle", "⤢ Preview"), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 }
                 // Tür rozeti
                 Box(
@@ -341,7 +341,7 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                             MediaType.VIDEO -> "▶  Video"
                             MediaType.GIF -> "GIF"
                             MediaType.AUDIO -> "♪ Ses"
-                            MediaType.PHOTO -> "ğŸ–¼ Fotoğraf"
+                            MediaType.PHOTO -> loc("🖼 Fotoğraf", "🖼 Photo")
                         },
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
@@ -373,7 +373,7 @@ private fun MediaItemCard(item: MediaItem, selected: Boolean, onToggleSelect: ()
                             .clickable { showVariants = !showVariants }
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
-                        Text("$variantCount kalite ▾", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Text(loc("$variantCount kalite ▾", "$variantCount quality ▾"), color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
                     if (showVariants) {
                         Column(
@@ -448,12 +448,12 @@ private fun ProfilePostCard(item: MediaItem, selected: Boolean, onClick: () -> U
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (item.type == MediaType.VIDEO) "ğŸ¬" else "ğŸ–¼", style = MaterialTheme.typography.titleMedium)
+                Text(if (item.type == MediaType.VIDEO) "🎬" else "🖼", style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (item.type == MediaType.VIDEO) "Reels / Video gönderisi" else "Gönderi",
+                    if (item.type == MediaType.VIDEO) tr("Reels / Video gönderisi") else tr("Gönderi"),
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -464,7 +464,7 @@ private fun ProfilePostCard(item: MediaItem, selected: Boolean, onClick: () -> U
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text("Aç", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(tr("Aç"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
     }
 }

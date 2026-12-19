@@ -26,6 +26,11 @@ object L10n {
         "Tamamla" to "Finish",
         "Temizle" to "Clear",
         "Önizle" to "Preview",
+        "Önizleme" to "Preview",
+        "Ara" to "Search",
+        "Oturum kontrol ediliyor…" to "Checking session…",
+        "Hata raporunu paylaş" to "Share error report",
+        "Son tanılama günlüklerini paylaş (çerezler ve kişisel veriler hariç)" to "Share recent diagnostic logs (cookies and personal data excluded)",
 
         // --- Ana Sayfa ---
         "Bağlantıyı yapıştır" to "Paste the link",
@@ -202,7 +207,43 @@ object L10n {
         "Platform bağımsızlığı" to "Platform independence",
         "Kullanım koşulları" to "Terms of use",
         "Gizlilik" to "Privacy",
-        "Açık kaynak ve lisanslar" to "Open source & licenses"
+        "Açık kaynak ve lisanslar" to "Open source & licenses",
+
+        // --- P2 ek çeviriler ---
+        "Bu sayfada medya bulunamadı. Giriş yaptıktan sonra tekrar deneyin." to "No media found on this page. Try again after signing in.",
+        "Bu sayfada medya bulunamadı. Giriş yaptıysanız sayfayı yenileyip tekrar deneyin." to "No media found on this page. If you signed in, refresh the page and try again.",
+        "Geçerli bir bağlantı bulunamadı" to "No valid link found",
+        "Ayrıştırma hatası" to "Parsing error",
+        "İndirme" to "Download",
+        "Kalite, ayrıştırıcının birden fazla varyant bulduğu içeriklerde (TikTok, video, YouTube) uygulanır." to "Quality applies to content where the parser finds multiple variants (TikTok, video, YouTube).",
+        "Açıklama ve bağlantı özeti saklanır" to "Caption and link summary are stored",
+        "Kapalıyken anlamlı ve benzersiz ad üretilir" to "When off, a meaningful unique name is generated",
+        "Bağlı hesapların çerezleri kaldırılır" to "Cookies of connected accounts are removed",
+        "Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli" to "Encrypted storage unavailable — session cookies are not saved and only last for this session",
+        "Kullanılamıyor" to "Unavailable",
+        "Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifreli olarak tutulur ve hiçbir sunucuya gönderilmez." to "Your credentials are not stored in the app. Session cookies are kept only on your device, encrypted with Android Keystore, and never sent to any server.",
+        "Ses dosyası" to "Audio file",
+        "İndirme başlatıldı" to "Download started",
+        "Video yükleniyor…" to "Loading video…",
+        "Bağlı hesapların çerezleri silinir. Bu işlem geri alınamaz." to "Cookies of connected accounts are deleted. This cannot be undone.",
+        "Geçmiş temizlendi" to "History cleared",
+        "çözdüğünüz bağlantılar burada saklanır." to "Analyzed links are stored here.",
+        "çözülen tüm bağlantı kayıtları silinir." to "All analyzed link records are deleted.",
+        "Instagram ve diğer sosyal medya uygulamalarından fotoğraf ve video kaydedin" to "Save photos and videos from Instagram and other social media apps",
+        "Bağlantıyı çöz" to "Analyze link",
+        "Bağlı ✓" to "Connected ✓",
+        "● Bağlı" to "● Connected",
+        "○ Bağlı değil" to "○ Not connected",
+        "Bu hesabın oturum çerezleri cihazdan silinir. Yeniden bağlanmak için tekrar giriş yapmanız gerekir." to "This account's session cookies will be removed from the device. You will need to sign in again to reconnect.",
+        "Dosya yolu kayıtlı değil" to "File path is not saved",
+        "Dosya açılamadı" to "File could not be opened",
+        "Gizli tarayıcıda hesabınızla giriş yapıp sayfayı açabilir ya da Hesaplar sekmesinden hesabınızı bağlayabilirsiniz." to "Sign in with your account in the private browser and open the page, or connect your account from the Accounts tab.",
+        "ZIP" to "ZIP",
+        "GIF" to "GIF",
+        "PIN" to "PIN",
+        "Sonuç" to "Result",
+        "Oturum algılandı ✓" to "Session detected ✓",
+        "Giriş algılanamadı. Lütfen kullanıcı adı ve şifrenizle girişin tamamlandığından emin olup tekrar deneyin." to "Login not detected. Please make sure you have signed in with your username and password and try again."
     )
 
     /** Bilinen uzun metinler (Hakkında / Yasal / bilgi kutuları). */
