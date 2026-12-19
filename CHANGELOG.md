@@ -3,6 +3,36 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.11] - 2026-12-19
+
+### Eklenen
+- **HTTP Range ile kaldığı yerden devam (resume)**: İndirmeler artık `.part` dosyasına yazılır;
+  ağ kesintisi, uygulama kapanması veya tekrar denemede `Range: bytes=<offset>-` +
+  `If-Range: <ETag|Last-Modified>` ile kaldığı bayttan devam eder. Sunucu aralığı yok sayarsa
+  (200) dosya baştan yazılır; 416'da kısmi dosya silinip baştan başlanır. Tamamlanınca `.part`
+  MediaStore'a kopyalanır ve temizlenir; hata durumunda `.part` korunur.
+  Yarım kalan indirmelerin ilerlemesi (bayt) uygulama yeniden açılışında korunur
+  (`requeueInterrupted`, `retry`), silinmiş kayıtlara ait yetim `.part`/`.meta` dosyaları
+  temizlenir (`PartialDownloadStore.prune`).
+- **WebView çıkarıcısı Instagram'ın güncel DOM yapısına uyarlandı** (`MediaExtractorJs`):
+  - Medya yalnızca ana gönderi kapsamından (`article` / `[role=dialog]` / `main`) toplanır;
+    önerilen gönderi küçük resimleri karışmaz.
+  - Lazy-load (`data-src`, `data-srcset`) ve `srcset` desteklenir; `data:`/`blob:` atlanır.
+  - JSON script taraması genişletildi: scontent adresleri (carousel/polaris medyaları dahil)
+    toplanır; `carousel_media`, `xig_polaris_media`, `shortcode_media` işaretleyicileri taranır.
+  - Giriş duvarı algılanır (`loginRequired`): boşuna yeniden denemek yerine kullanıcı yönlendirilir.
+  - Video poster'i artık yalnızca video bulunamazsa fotoğraf olarak eklenir (video + kapak
+    görseli birlikte inmez).
+  - Kullanıcı adı `og:title` yoksa gönderi kapsamındaki profil bağlantısından çıkarılır.
+- **Instagram carousel**: gönderi sayfasında "Sonraki" düğmesi tıklanarak diğer slaytlar
+  taranır; farklı gönderiye geçilirse durur (`NEXT_CAROUSEL_SCRIPT`, en fazla 12 slayt).
+- Yeniden deneme beklemesi artan gecikmeli (4 deneme); JS çıkarıcısı sözdizimi
+  `node --check` ile doğrulandı.
+
+### Testler
+- `ResumePolicyTest` (Range başlığı, If-Range, Content-Range ayrıştırma, 206/200/416 kararları,
+  `.part`/`.meta` deposu + yetim temizleme) ve genişletilmiş `WebExtractorScriptTest` — 118 test.
+
 ## [1.0.10] - 2026-12-19
 
 ### Düzeltilen

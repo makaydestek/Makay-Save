@@ -193,14 +193,15 @@ class DownloadsRepository private constructor(context: Context) {
     fun getActive(): List<DownloadRecord> =
         _records.value.filter { it.status == DownloadRecord.STATUS_RUNNING || it.status == DownloadRecord.STATUS_QUEUED }
 
-    /** Uygulama yeniden açılırken "running" kalmış kayıtları kuyruğa geri koyar. */
+    /** Uygulama yeniden açılırken "running" kalmış kayıtları kuyruğa geri koyar.
+     *  İlerleme baytları korunur: kısmi .part dosyası varsa indirme kaldığı yerden sürer. */
     fun requeueInterrupted(): Int {
         var count = 0
         _records.update { current ->
             current.map { r ->
                 if (r.status == DownloadRecord.STATUS_RUNNING) {
                     count++
-                    r.copy(status = DownloadRecord.STATUS_QUEUED, progress = 0, downloadedBytes = 0)
+                    r.copy(status = DownloadRecord.STATUS_QUEUED, error = null)
                 } else r
             }
         }

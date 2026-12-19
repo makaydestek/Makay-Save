@@ -69,6 +69,8 @@ class MakaySaveApplication : Application() {
             .build()
 
         engine = DownloadManagerEngine.get(this)
+        // Silinmiş kayıtlara ait yetim .part/.meta dosyalarını temizle (resume depoları)
+        runCatching { engine.pruneOrphanPartials(downloadsRepo.records.value.map { it.id }.toSet()) }
         // Süresi dolmuş CDN URL'si (403/404/410): kaynağı yeniden çözüp aynı medyanın taze URL'sini dene
         engine.reResolver = { record ->
             val target = record.permalink ?: record.sourceUrl ?: ""

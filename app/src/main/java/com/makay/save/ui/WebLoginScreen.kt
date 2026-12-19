@@ -250,7 +250,61 @@ fun WebBrowseScreen(
     }
 
     val jsExtractor = remember { MediaExtractorJs.SCRIPT }
-    val MAX_COLLECT_RETRIES = 3
+    val nextCarouselJs = remember { MediaExtractorJs.NEXT_CAROUSEL_SCRIPT }
+    val MAX_COLLECT_RETRIES = 4
+
+    fun mediaUrlsOf(decoded: JSONObject): MutableList<String> {
+        val urls = mutableListOf<String>()
+        decoded.optJSONArray("media")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val u = o.optString("url")
+                if (u.isNotBlank() && u !in urls) urls.add(u)
+            }
+        }
+        return urls
+    }
+
+    /**
+     * Instagram carousel gonderisinde "Sonraki" tusuna tiklayarak diger slaytlari gezer,
+     * her slayttan toplanan yeni medya URL'lerini [accumulated] listesine ekler.
+     * Farkli bir gonderiye gecildiyse (yol degisti) durur.
+     */
+    fun carouselStep(
+        webView: WebView,
+        basePath: String,
+        accumulated: MutableList<String>,
+        step: Int,
+        caption: String?,
+        username: String?,
+        onDone: (List<String>) -> Unit
+    ) {
+        if (step >= 12) { onDone(accumulated); return }
+        webView.evaluateJavascript(nextCarouselJs) { res ->
+            if (webView !== webViewRef) return@evaluateJavascript
+            val clicked = res != null && res.contains('1')
+            if (!clicked) { onDone(accumulated); return@evaluateJavascript }
+            webView.postDelayed({
+                if (webView !== webViewRef) { onDone(accumulated); return@postDelayed }
+                webView.evaluateJavascript(jsExtractor) { raw2 ->
+                    if (webView !== webViewRef) return@evaluateJavascript
+                    val d2 = decodeJsResult(raw2)
+                    if (d2 == null) { onDone(accumulated); return@evaluateJavascript }
+                    val newPath = runCatching { java.net.URI(d2.optString("pageUrl", "")).path }.getOrNull().orEmpty()
+                    if (newPath.isNotBlank() && basePath.isNotBlank() && newPath != basePath) {
+                        onDone(accumulated); return@evaluateJavascript
+                    }
+                    val fresh = mediaUrlsOf(d2).filter { it !in accumulated }
+                    if (fresh.isEmpty()) {
+                        onDone(accumulated)
+                    } else {
+                        accumulated.addAll(fresh)
+                        carouselStep(webView, basePath, accumulated, step + 1, caption, username, onDone)
+                    }
+                }
+            }, 900)
+        }
+    }
 
     fun collect(webView: WebView, attempt: Int = 0) {
         jsRuns++
@@ -265,14 +319,7 @@ fun WebBrowseScreen(
             val link = LinkUtils.parseLink(pageUrl)
             val username = decoded.optString("username", "").ifBlank { null }
             val caption = decoded.optString("caption", "").ifBlank { decoded.optString("title", "").ifBlank { null } }
-            val mediaUrls = mutableListOf<String>()
-            decoded.optJSONArray("media")?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val u = o.optString("url")
-                    if (u.isNotBlank()) mediaUrls.add(u)
-                }
-            }
+            val mediaUrls = mediaUrlsOf(decoded)
             val postUrls = mutableListOf<String>()
             decoded.optJSONArray("posts")?.let { arr ->
                 for (i in 0 until arr.length()) {
@@ -293,18 +340,32 @@ fun WebBrowseScreen(
                 else -> "page"
             }
             val hasMore = decoded.optBoolean("hasMore", false)
+            val loginRequired = decoded.optBoolean("loginRequired", false)
 
             if (kind == "profile" && postUrls.isNotEmpty()) {
                 onPostsFound(pageUrl, username, postUrls, hasMore)
             } else if (mediaUrls.isNotEmpty()) {
-                onMediaFound(pageUrl, mediaUrls, caption, username)
+                // Instagram gonderi carousel'i: sonraki slaytlari da topla
+                if (link.platform == SocialPlatform.INSTAGRAM && link.kind == LinkKind.POST) {
+                    val basePath = runCatching { java.net.URI(pageUrl).path }.getOrNull().orEmpty()
+                    val accumulated = mediaUrls.toMutableList()
+                    carouselStep(webView, basePath, accumulated, 0, caption, username) { merged ->
+                        onMediaFound(pageUrl, merged, caption, username)
+                    }
+                } else {
+                    onMediaFound(pageUrl, mediaUrls, caption, username)
+                }
             } else if (postUrls.isNotEmpty()) {
                 onPostsFound(pageUrl, username, postUrls, hasMore)
+            } else if (loginRequired) {
+                // Giriş duvarı: tekrar denemek anlamsız, kullanıcıyı girişe yönlendir
+                onEmpty(pageUrl)
             } else if (attempt < MAX_COLLECT_RETRIES) {
-                // Sayfa (ör. Instagram gönderisi) geç yüklenebilir: birkaç kez daha dene
+                // Sayfa (ör. Instagram gönderisi) geç yüklenebilir: artan bekleme ile birkaç kez dene
+                val delayMs = 1500L + attempt * 800L
                 webView.postDelayed({
                     if (webView === webViewRef) collect(webView, attempt + 1)
-                }, 2000)
+                }, delayMs)
             } else {
                 onEmpty(pageUrl)
             }

@@ -30,7 +30,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 /**
@@ -155,19 +154,30 @@ class DownloadManagerEngine private constructor(private val app: Application) {
         }
     }
 
+    /** Yarım kalan indirmelerin `.part` dosyaları (Range ile devam için). */
+    private val partialStore by lazy {
+        PartialDownloadStore(java.io.File(app.filesDir, "download_partials"))
+    }
+
+    /** Kayıt silinmişse yetim `.part`/`.meta` dosyalarını temizler. */
+    fun pruneOrphanPartials(validIds: Set<String>) = partialStore.prune(validIds)
+
     /** Tek kayıt indirme denemesi (semaphore içinde çağrılır). */
     private suspend fun runRecord(record: DownloadRecord) {
         try {
             val settings = settingsStore.get()
+            // Daha önce yarım kalmış bir .part varsa ilerlemeyi oradan başlat
+            val resumeBytes = partialStore.length(record.id)
             var current = record.copy(
                 status = DownloadRecord.STATUS_RUNNING,
                 fileName = buildFileName(record, settings.saveOriginalName),
                 progress = 0,
+                downloadedBytes = if (resumeBytes > 0) resumeBytes else 0L,
                 error = null
             )
             val displayName = current.fileName ?: buildFileName(record, settings.saveOriginalName)
             downloadsRepo.update(current)
-            updateActive(record.id, displayName, 0, 0, 0, current.platformId)
+            updateActive(record.id, displayName, 0, resumeBytes, 0, current.platformId)
 
             var mime = MediaStoreSaver.resolveMime(current.type, extOf(current.url))
             var lastError: String? = null
@@ -180,14 +190,21 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                 try {
                     val activeRecord = current
                     val saved = withContext(Dispatchers.IO) {
-                        MediaStoreSaver.save(
+                        // 1) Yarım kalan dosyaya Range ile devam ederek indir (kaynak tüketilmez)
+                        downloadToPartial(activeRecord, partialStore) { read, total ->
+                            onProgress(activeRecord, read, total)
+                        }
+                        // 2) Tamamlanan .part dosyasını MediaStore'a kaydet
+                        val result = MediaStoreSaver.save(
                             context = app,
                             folder = settings.subFolder,
                             fileName = displayName,
                             type = activeRecord.type,
                             mime = mime,
-                            input = { openStream(activeRecord, settings) { read, total -> onProgress(activeRecord, read, total) } }
+                            input = { partialStore.partFile(activeRecord.id).inputStream() }
                         )
+                        partialStore.discard(activeRecord.id)
+                        result
                     }
                     downloadsRepo.update(
                         current.copy(
@@ -210,6 +227,7 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                     // Deterministik doğrulama hatası: aynı URL'yi tekrar denemek sonucu değiştirmez
                     lastError = ve.message ?: "İçerik doğrulaması başarısız"
                     SoftErrorLogger.warn(TAG, "İçerik doğrulama hatası ${current.url.take(80)}", ve)
+                    partialStore.discard(current.id)
                     done = false
                     break
                 } catch (he: HttpStatusException) {
@@ -262,14 +280,41 @@ class DownloadManagerEngine private constructor(private val app: Application) {
     /** Süresi dolmuş olabilecek CDN yanıtları: yeniden çözme denemesi yapılır. */
     private val EXPIRED_URL_CODES = setOf(401, 403, 404, 410)
 
-    /** Referer/çerez başlıklarıyla akış açar, ilerleme geri çağrısı yapar. */
-    private fun openStream(
+    /** Referer/çerez başlıklarıyla yanıt açar (aretimi yönetmeden; çağıran kapatır). */
+    private fun openDownloadResponse(request: Request): okhttp3.Response {
+        return try {
+            client.newCall(request).execute()
+        } catch (e: Exception) {
+            Http.client.newCall(request).execute()
+        }
+    }
+
+    /**
+     * Medyayı `.part` dosyasına indirir; önceki yarım dosya varsa `Range` + `If-Range` ile
+     * kaldığı bayttan devam eder. Sunucu aralığı yok sayarsa (200) dosya baştan yazılır.
+     *
+     * Doğrulama: Content-Type, boyut alt sınırı ve magic byte (kısmi dosyanın ilk baytları).
+     * Hata durumunda `.part` dosyası KORUNUR → sonraki deneme kaldığı yerden devam eder.
+     */
+    private fun downloadToPartial(
         record: DownloadRecord,
-        settings: SaveSettings,
+        store: PartialDownloadStore,
         onProgress: (Long, Long) -> Unit
-    ): InputStream {
+    ) {
+        val partial = store.partFile(record.id)
+        val savedMeta = store.readMeta(record.id)
+        // URL değiştiyse (ör. süresi dolmuş CDN linkinin yeniden çözümü) eski parçayı kullanma
+        if (savedMeta != null && savedMeta.url != record.url) {
+            store.discard(record.id)
+        }
+        val meta = if (savedMeta != null && savedMeta.url == record.url) savedMeta else null
+        val existing = if (partial.isFile) partial.length() else 0L
+
+        val requestedOffset = if (meta != null && existing > 0) existing else 0L
+        if (requestedOffset == 0L && partial.exists()) partial.delete()
+
         val referer = record.permalink ?: record.sourceUrl ?: record.platform.webOrigin
-        val request = Request.Builder()
+        val builder = Request.Builder()
             .url(record.url)
             .header("User-Agent", Http.MOBILE_UA)
             .header("Accept", "*/*")
@@ -280,93 +325,131 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                     header("X-IG-App-ID", "936619743392459")
                 }
             }
-            .build()
-        val response = try {
-            client.newCall(request).execute()
-        } catch (e: Exception) {
-            Http.client.newCall(request).execute()
-        }
-        if (!response.isSuccessful) {
-            val code = response.code
-            response.close()
-            // 401/403/407/410: platform oturumu istiyor olabilir — oturumlu istemciyle bir kez daha dene
-            if (DownloadRetryPolicy.isAuthRecoverable(code)) {
-                val retry = runCatching { Http.authedClient.newCall(request).execute() }.getOrNull()
-                if (retry != null && retry.isSuccessful) {
-                    return wrapStream(retry, record, onProgress)
-                }
-                retry?.close()
+        if (requestedOffset > 0) {
+            ResumePolicy.rangeHeader(requestedOffset)?.let { builder.header("Range", it) }
+            ResumePolicy.ifRangeValidator(meta?.etag, meta?.lastModified)?.let {
+                builder.header("If-Range", it)
             }
-            throw HttpStatusException(code, "HTTP $code: medya sunucusu isteği reddetti")
         }
-        return wrapStream(response, record, onProgress)
-    }
+        val request = builder.build()
 
-    /**
-     * Yanıtı kaydetmeden önce doğrular (Content-Type, boyut alt sınırı, magic byte).
-     * Logo/ikon asset'i veya giriş sayfası HTML'i "medya" sanılıp kaydedilmesin.
-     */
-    private fun validateResponse(response: okhttp3.Response, record: DownloadRecord) {
-        val contentType = response.header("Content-Type")
-        val contentLength = response.body?.contentLength() ?: -1L
+        val response = openDownloadResponse(request)
         try {
-            MediaContentValidator.validateHeaders(contentType, contentLength, record.type).let {
-                if (!it.ok) throw MediaValidationException(it.reason!!)
+            if (!response.isSuccessful) {
+                val code = response.code
+                response.close()
+                // Kısmi dosya geçersiz aralık (416): parçayı sil ve baştan dene
+                if (code == 416 && requestedOffset > 0) {
+                    store.discard(record.id)
+                    throw HttpStatusException(408, "HTTP 416: kısmi dosya yeniden başlatılıyor")
+                }
+                // 401/403/407/410: platform oturumu istiyor olabilir — oturumlu istemciyle bir kez daha dene
+                if (DownloadRetryPolicy.isAuthRecoverable(code)) {
+                    val retry = runCatching { Http.authedClient.newCall(request).execute() }.getOrNull()
+                    if (retry != null && retry.isSuccessful) {
+                        return consumeToPart(retry, record, partial, store, requestedOffset, onProgress)
+                    }
+                    retry?.close()
+                }
+                throw HttpStatusException(code, "HTTP $code: medya sunucusu isteği reddetti")
             }
-            // İlk baytları akışı tüketmeden oku (peekBody kopyadan okur)
-            val head = runCatching { response.peekBody(64L).bytes() }.getOrNull()
-            MediaContentValidator.validateMagicBytes(head, record.type).let {
-                if (!it.ok) throw MediaValidationException(it.reason!!)
-            }
+            consumeToPart(response, record, partial, store, requestedOffset, onProgress)
         } catch (e: Exception) {
             runCatching { response.close() }
             throw e
         }
     }
 
-    private fun wrapStream(
+    /** Açık HTTP yanıtını `.part` dosyasına işler (206 ise ekler, 200 ise baştan yazar). */
+    private fun consumeToPart(
         response: okhttp3.Response,
         record: DownloadRecord,
+        partial: java.io.File,
+        store: PartialDownloadStore,
+        requestedOffset: Long,
         onProgress: (Long, Long) -> Unit
-    ): InputStream {
-        validateResponse(response, record)
-        val body = response.body ?: throw IllegalStateException("Boş yanıt gövdesi")
-        val total = body.contentLength()
-        val source = body.byteStream()
-        return object : InputStream() {
-            private var read = 0L
-            private var lastReport = 0L
+    ) {
+        try {
+            val status = response.code
+            val contentRange = response.header("Content-Range")
+            var offset = ResumePolicy.effectiveOffset(requestedOffset, status)
+            // 206 yanıtında aralık başlangıcı istenen ofsetle uyuşmuyorsa baştan yaz
+            if (status == 206 && offset > 0) {
+                val start = ResumePolicy.parseStartFromContentRange(contentRange)
+                if (start != null && start != offset) offset = 0L
+            }
+            val body = response.body ?: throw IllegalStateException("Boş yanıt gövdesi")
+            val remaining = body.contentLength()
+            val total: Long = when {
+                status == 206 -> ResumePolicy.parseTotalFromContentRange(contentRange)
+                    ?: if (remaining > 0) offset + remaining else -1L
+                remaining > 0 -> remaining
+                else -> -1L
+            }
+            // Doğrulama 1: Content-Type + (toplam biliniyorsa) boyut alt sınırı
+            MediaContentValidator.validateHeaders(response.header("Content-Type"), total, record.type).let {
+                if (!it.ok) throw MediaValidationException(it.reason!!)
+            }
+            // Doğrulama 2: magic byte — baştan indiriliyorsa yanıttan, devam ediliyorsa mevcut parçadan
+            val head: ByteArray? = if (offset == 0L) {
+                runCatching { response.peekBody(64L).bytes() }.getOrNull()
+            } else {
+                runCatching {
+                    partial.inputStream().use { inp ->
+                        val buf = ByteArray(64)
+                        val n = inp.read(buf)
+                        if (n > 0) buf.copyOf(n) else null
+                    }
+                }.getOrNull()
+            }
+            MediaContentValidator.validateMagicBytes(head, record.type).let {
+                if (!it.ok) throw MediaValidationException(it.reason!!)
+            }
 
-            override fun read(): Int {
-                val b = source.read()
-                if (b >= 0) {
-                    read++
-                    report()
+            // Devam bilgisini hemen kaydet (süreç ölürse sonraki açılışta kullanılsın)
+            store.writeMeta(
+                record.id,
+                PartialDownloadStore.Meta(
+                    url = record.url,
+                    etag = response.header("ETag"),
+                    lastModified = response.header("Last-Modified"),
+                    totalBytes = total
+                )
+            )
+
+            partial.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            var written = 0L
+            var lastReport = 0L
+            java.io.FileOutputStream(partial, offset > 0).use { out ->
+                val source = body.byteStream()
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = source.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    written += n
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 150L) {
+                        lastReport = now
+                        onProgress(offset + written, total)
+                    }
                 }
-                return b
+                out.flush()
+                runCatching { out.fd.sync() }
             }
+            onProgress(offset + written, total)
 
-            override fun read(b: ByteArray, off: Int, len: Int): Int {
-                val n = source.read(b, off, len)
-                if (n > 0) {
-                    read += n
-                    report()
+            // Boyut kontrolü: sunucu toplam boyut bildirdiyse dosya tam olmalı
+            val actual = partial.length()
+            if (total > 0 && actual != total) {
+                if (actual > total) {
+                    // Beklenenden büyük: bozuk parça, baştan indir
+                    store.discard(record.id)
                 }
-                return n
+                throw java.io.IOException("İndirme tamamlanamadı ($actual/$total bayt)")
             }
-
-            private fun report() {
-                val now = System.currentTimeMillis()
-                if (now - lastReport < 150L) return
-                lastReport = now
-                onProgress(read, total)
-            }
-
-            override fun close() {
-                onProgress(read, total)
-                runCatching { source.close() }
-                runCatching { response.close() }
-            }
+        } finally {
+            runCatching { response.close() }
         }
     }
 
@@ -419,8 +502,6 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             downloadsRepo.update(
                 record.copy(
                     status = DownloadRecord.STATUS_QUEUED,
-                    progress = 0,
-                    downloadedBytes = 0,
                     error = null,
                     completedAt = null
                 )
