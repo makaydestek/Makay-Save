@@ -51,6 +51,8 @@ fun SaveApp(
     onInitialLinkConsumed: () -> Unit = {}
 ) {
     val nav = remember { AppNavigator(AppScreen.Home) }
+    // Sekmeler arası geri geçmişi (menü geçmişi)
+    val tabHistory = remember { androidx.compose.runtime.mutableStateListOf<AppScreen>() }
     val current = nav.current
     @Suppress("UNUSED_VARIABLE")
     val depth = nav.depth
@@ -126,13 +128,23 @@ fun SaveApp(
         }
     }
 
-    // Tab değişimi: kök sekmelerde geri tuşu çıkış değil, geçmiş pop
+    // Tab değişimi: kök sekmelerde geri tuşu çıkış değil, önceki sekmeye/ekrana döner
     fun isTab(screen: AppScreen): Boolean =
-        screen is AppScreen.Home || screen is AppScreen.Accounts || screen is AppScreen.Downloads || screen is AppScreen.Settings
+        screen is AppScreen.Home || screen is AppScreen.Accounts || screen is AppScreen.Downloads ||
+            screen is AppScreen.Settings || screen is AppScreen.Gallery
+
+    fun goBack() {
+        if (nav.canPop) {
+            nav.pop()
+            return
+        }
+        val prev = if (tabHistory.isNotEmpty()) tabHistory.removeAt(tabHistory.lastIndex) else AppScreen.Home
+        nav.resetToTab(prev)
+    }
 
     val onRootTab = isTab(current)
-    BackHandler(enabled = nav.canPop) {
-        nav.pop()
+    BackHandler(enabled = nav.canPop || current !is AppScreen.Home) {
+        goBack()
     }
 
     Scaffold(
@@ -143,7 +155,12 @@ fun SaveApp(
                 BottomTabs(
                     current = current,
                     downloadBadge = active.size,
-                    onSelect = { nav.resetTo(it) }
+                    onSelect = { tab ->
+                        if (current != tab) {
+                            if (isTab(current) && tabHistory.lastOrNull() != current) tabHistory.add(current)
+                            nav.resetTo(tab)
+                        }
+                    }
                 )
             }
         }
@@ -237,16 +254,18 @@ fun SaveApp(
                     onOpenWebBrowse = { url ->
                         nav.navigate(AppScreen.WebBrowse(url, com.makay.save.util.LinkUtils.parseLink(url).platform.id))
                     },
-                    onGoHome = { nav.resetTo(AppScreen.Home) }
+                    onGoHome = { tabHistory.clear(); nav.resetTo(AppScreen.Home) },
+                    onBack = { goBack() }
                 )
 
-                is AppScreen.Downloads -> DownloadsScreen(vm = vm)
+                is AppScreen.Downloads -> DownloadsScreen(vm = vm, onBack = { goBack() })
 
-                is AppScreen.Gallery -> GalleryScreen(vm = vm)
+                is AppScreen.Gallery -> GalleryScreen(vm = vm, onBack = { goBack() })
 
                 is AppScreen.Settings -> SettingsScreen(
                     vm = vm,
                     onOpenLegal = { nav.navigate(AppScreen.Legal) },
+                    onBack = { goBack() }
                 )
 
                 is AppScreen.History -> HistoryScreen(

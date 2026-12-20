@@ -203,6 +203,29 @@ internal object InstagramParser {
         return JsonWalker.listOf(arr).firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.get("url")?.takeIf { it.isJsonPrimitive }?.asString
     }
 
+    /**
+     * API / raw JSON yanıtından medya çıkarır (WebView'sız oturumlu çözümleme).
+     * Instagram `/api/v1/media/{id}/info/` yanıtı (`items[0]` içinde image_versions2/video_versions)
+     * veya sayfa içi JSON için kullanılır.
+     */
+    fun parseJson(json: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val root = JsonWalker.parse(json) ?: return emptyList()
+        if (!root.isJsonObject) return emptyList()
+        val obj = root.asJsonObject
+        val items = mutableListOf<MediaItem>()
+        val ownerUser = JsonWalker.firstString(
+            JsonWalker.findFirstObject(obj) { it.has("owner") && it.get("owner")?.isJsonObject == true }
+                ?.takeIf { it.isJsonObject }?.asJsonObject?.get("owner")?.takeIf { it.isJsonObject }?.asJsonObject,
+            listOf("username")
+        ) ?: JsonWalker.firstString(
+            JsonWalker.findFirstObject(obj) { it.has("user") && it.get("user")?.isJsonObject == true }
+                ?.takeIf { it.isJsonObject }?.asJsonObject?.get("user")?.takeIf { it.isJsonObject }?.asJsonObject,
+            listOf("username")
+        )
+        extractFromJson(obj, link.copy(username = ownerUser ?: link.username), quality, items)
+        return ParserHelpers.dedupeItems(items.filter { !isJunkMediaUrl(it.url) })
+    }
+
     private fun extractFromMeta(html: String, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
         // Kabuk (giriş duvarı) sayfalarında og:image/og:video güvenilmez: Instagram bu alanlara
         // logo, yer tutucu ya da avatar koyabilir. Yalnızca sayfada gerçek gönderi verisi

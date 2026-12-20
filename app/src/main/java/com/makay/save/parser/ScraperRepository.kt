@@ -10,6 +10,7 @@ import com.makay.save.data.model.SocialPlatform
 import com.makay.save.net.Http
 import com.makay.save.util.LinkUtils
 import com.makay.save.util.SoftErrorLogger
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.ResponseBody
 import org.json.JSONArray
@@ -183,18 +184,83 @@ class ScraperRepository {
 
     private fun resolveInstagram(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, mobile = false, platformId = "instagram")
-            ?: return failure(link, platformId = "instagram")
-        val items = InstagramParser.parse(html, link, quality).filter { !isJunkMediaUrl(it.url) }
-        if (items.isEmpty()) return failure(link, platformId = "instagram", html = html)
-        return MediaExtractionResult(
-            sourceUrl = link.url,
-            platform = SocialPlatform.INSTAGRAM,
-            kind = link.kind,
-            items = items,
-            username = link.username ?: items.firstOrNull()?.username,
-            caption = items.firstOrNull()?.caption
-        )
+        val items = html?.let { InstagramParser.parse(it, link, quality).filter { item -> !isJunkMediaUrl(item.url) } }
+            .orEmpty()
+        if (items.isNotEmpty()) {
+            return MediaExtractionResult(
+                sourceUrl = link.url,
+                platform = SocialPlatform.INSTAGRAM,
+                kind = link.kind,
+                items = items,
+                username = link.username ?: items.firstOrNull()?.username,
+                caption = items.firstOrNull()?.caption
+            )
+        }
+        // Hızlı yol girişsiz kabuk döndürdüyse oturumlu Instagram API üzerinden dene
+        // (WebView bu cihazda sayfa çizemese bile oturum çerezleriyle medya çekilebilir)
+        val apiItems = resolveInstagramViaApi(link, quality)
+        if (apiItems.isNotEmpty()) {
+            return MediaExtractionResult(
+                sourceUrl = link.url,
+                platform = SocialPlatform.INSTAGRAM,
+                kind = link.kind,
+                items = apiItems,
+                username = link.username ?: apiItems.firstOrNull()?.username,
+                caption = apiItems.firstOrNull()?.caption
+            )
+        }
+        if (html == null) return failure(link, platformId = "instagram")
+        return failure(link, platformId = "instagram", html = html)
     }
+
+    /**
+     * Oturum çerezleriyle (sessionid) Instagram API'sinden medya çözer.
+     * WebView'ın sayfa çizemediği cihazlarda da oturumlu indirme sağlar.
+     */
+    private fun resolveInstagramViaApi(link: ParsedLink, quality: String): List<MediaItem> {
+        if (!hasInstagramSession()) return emptyList()
+        val urls = mutableListOf<String>()
+        val shortcode = link.shortcode
+        if (!shortcode.isNullOrBlank()) {
+            mediaIdFromShortcode(shortcode)?.let { pk ->
+                urls += "https://www.instagram.com/api/v1/media/$pk/info/"
+                urls += "https://i.instagram.com/api/v1/media/$pk/info/"
+            }
+            urls += "https://www.instagram.com/p/$shortcode/?__a=1&__d=dis"
+        }
+        urls += link.url
+        for (apiUrl in urls.distinct()) {
+            val body = fetchAuthedInstagram(apiUrl) ?: continue
+            if (body.length < 20) continue
+            val parsed = runCatching { InstagramParser.parseJson(body, link, quality) }.getOrNull().orEmpty()
+            if (parsed.isNotEmpty()) {
+                SoftErrorLogger.debug("Scraper", "Instagram API çözümü: ${parsed.size} medya (${apiUrl.take(70)})")
+                return parsed
+            }
+        }
+        return emptyList()
+    }
+
+    private fun hasInstagramSession(): Boolean = runCatching {
+        val client = Http.authedClient
+        val url = "https://www.instagram.com/".toHttpUrl()
+        client.cookieJar.loadForRequest(url).any { it.name == "sessionid" && it.value.isNotBlank() }
+    }.getOrDefault(false)
+
+    private fun fetchAuthedInstagram(url: String): String? = runCatching {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", Http.MOBILE_UA)
+            .header("Accept", "*/*")
+            .header("X-IG-App-ID", "936619743392459")
+            .header("X-ASBD-ID", "198387")
+            .header("Referer", "https://www.instagram.com/")
+            .build()
+        Http.authedClient.newCall(request).execute().use { resp ->
+            lastHttpCode = resp.code
+            if (resp.isSuccessful) resp.body?.string() else null
+        }
+    }.getOrNull()
 
     // ---------------------------------------------------------------------
     // TikTok
@@ -543,6 +609,23 @@ class ScraperRepository {
                 if (cursor.isNotEmpty() && cursor != "null") return cursor
             }
             return null
+        }
+
+        /**
+         * Instagram shortcode'u (ör. "Dg74rqNj37P") medya kimliğine (pk) çevirir.
+         * Base64 alfabesiyle kodlanmış 64 tabanlı sayıdır; API uç noktaları bu kimliği ister.
+         */
+        fun mediaIdFromShortcode(shortcode: String): String? {
+            val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+            if (shortcode.isEmpty()) return null
+            var id = java.math.BigInteger.ZERO
+            val base = java.math.BigInteger.valueOf(64)
+            for (ch in shortcode) {
+                val idx = alphabet.indexOf(ch)
+                if (idx < 0) return null
+                id = id.multiply(base).add(java.math.BigInteger.valueOf(idx.toLong()))
+            }
+            return id.toString()
         }
 
         fun decodeUriComponent(value: String): String =

@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
  * platform ve tür filtreleriyle bir ızgarada gösterir. Öğeye tıklayınca sistem görüntüleyicisi açılır.
  */
 @Composable
-fun GalleryScreen(vm: SaveViewModel) {
+fun GalleryScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -89,6 +89,7 @@ fun GalleryScreen(vm: SaveViewModel) {
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
             title = loc("Galeri", "Gallery"),
+            onBack = onBack,
             actions = {
                 SecondaryButton(text = loc("Yenile", "Refresh"), icon = AppIcons.Refresh, onClick = { scope.launch { reload() } })
             }

@@ -51,7 +51,8 @@ fun AccountsScreen(
     vm: SaveViewModel,
     onConnect: (platformId: String) -> Unit,
     onOpenWebBrowse: (url: String) -> Unit,
-    onGoHome: () -> Unit
+    onGoHome: () -> Unit,
+    onBack: (() -> Unit)? = null
 ) {
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val meta by vm.sessionMeta.collectAsStateWithLifecycle()
@@ -73,7 +74,8 @@ fun AccountsScreen(
         item {
             SectionHeader(
                 tr("Hesaplar"),
-                tr("Kendi hesabınızla giriş yapın; gizli tarayıcı oturumu cihazda şifreli saklanır.")
+                tr("Kendi hesabınızla giriş yapın; gizli tarayıcı oturumu cihazda şifreli saklanır."),
+                onBack = onBack
             )
         }
 

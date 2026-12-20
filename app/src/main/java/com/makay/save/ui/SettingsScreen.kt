@@ -42,7 +42,7 @@ import com.makay.save.util.Sanitize
 
 /** Ayarlar sekmesi: indirme tercihleri, güvenlik, güncelleme, hakkında. */
 @Composable
-fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
+fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack: (() -> Unit)? = null) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var confirmClearSessions by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
@@ -65,7 +65,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null) {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { SectionHeader(loc("Ayarlar", "Settings"), tr("İndirme ve gizlilik tercihleri")) }
+        item { SectionHeader(loc("Ayarlar", "Settings"), tr("İndirme ve gizlilik tercihleri"), onBack = onBack) }
 
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {

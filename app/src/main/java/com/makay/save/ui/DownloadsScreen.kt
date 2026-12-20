@@ -51,7 +51,7 @@ import com.makay.save.util.FormatUtils
 
 /** İndirilenler sekmesi: aktif kuyruk, tamamlananlar, hatalılar; iptal/tekrar dene/aç. */
 @Composable
-fun DownloadsScreen(vm: SaveViewModel) {
+fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
     val records by vm.downloads.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -76,6 +76,7 @@ fun DownloadsScreen(vm: SaveViewModel) {
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
             title = tr("İndirilenler"),
+            onBack = onBack,
             actions = {
                 if (doneCount > 0) {
                     SecondaryButton(text = tr("ZIP"), icon = AppIcons.Download, onClick = {

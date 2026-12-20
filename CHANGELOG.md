@@ -3,6 +3,30 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.26] - 2026-12-20
+
+### Düzeltilen
+- **Oturum bağlıyken Instagram bağlantıları çözülemiyor/indirilemiyordu**: Giriş başarılı olsa
+  bile hızlı yol girişsiz kabuk döndürdüğü ve cihazda WebView sayfayı çizemediği için medya
+  toplanamıyordu. `ScraperRepository.resolveInstagram` artık oturum çerezi (`sessionid`)
+  varsa **Instagram API üzerinden** (WebView'sız) çözer: shortcode → medya kimliği çevrimi
+  (`mediaIdFromShortcode`), `api/v1/media/{id}/info/` ve `?__a=1` uç noktaları, yanıt
+  `InstagramParser.parseJson` ile carousel/video/foto olarak ayrıştırılır. Böylece "Bağlantıyı
+  çöz" ve "Son bağlantılar" akışları oturumla doğrudan medya listesini döndürür.
+- **Pano otomatik yapıştırma çalışmıyordu**: Son otomatik yapıştırılan bağlantı önceki
+  sürümlerde kalıcı saklandığı için aynı link yeniden kopyalandığında atlanıyordu. Artık
+  yalnızca oturum içinde hatırlanır; kopyalanan Instagram bağlantısı otomatik yapıştırılıp çözülür.
+- **Sekmeler arası geri gezinme**: Alt sekmelerde (Hesaplar, Galeri, İndirilenler, Ayarlar)
+  geri tuşu uygulamadan çıkarıyordu. Artık sekmeler arası geçmiş tutulur; geri tuşu veya
+  başlıktaki geri oku önceki sekmeye, geçmiş yoksa Ana Sayfa'ya döner.
+  - `Galeri` sekmesi de kök sekme olarak tanındı (alt çubuk artık orada da görünür).
+  - Hesaplar, Galeri, İndirilenler, Ayarlar başlıklarına **geri oku** eklendi.
+- "Son bağlantılar"dan açılan bağlantılar da oturumlu API çözümlemesiyle medya listesine döner.
+
+### Testler
+- `InstagramApiParseTest` eklendi (shortcode→pk, API JSON carousel/tek medya, junk filtre) —
+  toplam **198 birim testi**.
+
 ## [1.0.25] - 2026-12-20
 
 ### Eklenen

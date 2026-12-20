@@ -68,10 +68,9 @@ fun HomeScreen(
 
     // Pano otomatik algılama: uygulama öne geldiğinde bağlantıyı otomatik yapıştırır ve çözer
     // (kullanıcı linki kopyalayıp uygulamayı açtığında ek adım gerekmesin).
-    // Son otomatik yapıştırılan bağlantı cihazda kalıcı tutulur: süreç yeniden başlasa da
-    // aynı eski pano içeriği tekrar tekrar çözülmez.
-    val uiPrefs = remember { context.getSharedPreferences("ui_state", android.content.Context.MODE_PRIVATE) }
-    var lastAutoFilled by remember { mutableStateOf<String?>(uiPrefs.getString("last_auto_url", null)) }
+    // Son otomatik yapıştırılan bağlantı yalnızca bu oturum boyunca hatırlanır; böylece
+    // kullanıcı aynı linki yeniden kopyaladığında otomatik yapıştırma yine çalışır.
+    var lastAutoFilled by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val clipReader: () -> String? = {
         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -87,7 +86,6 @@ fun HomeScreen(
         if (url == lastAutoFilled || url == state.inputUrl) return
         if (state.analyzing) return
         lastAutoFilled = url
-        runCatching { uiPrefs.edit().putString("last_auto_url", url).apply() }
         vm.pasteFromClipboard(url)
         vm.analyze(url)
     }
