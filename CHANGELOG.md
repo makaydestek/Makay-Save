@@ -3,6 +3,25 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.31] - 2026-12-20
+
+### Düzeltilen
+- **Seçilen 11 medyadan eksik indirme (10 dosya)**: Carousel'deki tüm öğeler aynı açıklamayı
+  (caption) paylaştığı için hepsi **aynı dosya adıyla** kaydediliyordu (`Gün batımı.jpg`);
+  MediaStore'da aynı adlı kayıtlar çakışıp bazıları eziliyor/başarısız oluyordu. Düzeltmeler:
+  - `DownloadRecord.orderIndex` eklendi; çoklu indirmede dosya adına sıra eki gelir
+    (`Gün batımı_1.jpg`, `..._2.jpg` ...).
+  - `MediaStoreSaver.uniqueDisplayName`: hedef klasörde aynı adlı dosya varsa otomatik
+    `ad (1).jpg` biçiminde benzersiz ad üretir (eski sürümlerden kalan çakışmalar için de güvenli).
+- **Galeri ekranında silme özelliği**: üst çubukta **Seç** → medyalara dokunarak çoklu seçim →
+  **Sil** → onay diyaloğu → seçilenler cihazdan ve galeriden kalıcı olarak silinir (MediaStore
+  `delete`), liste yenilenir ve silinen sayısı bildirilir. Seçim modunda "İptal" çıkar; seçili
+  sayısı başlıkta gösterilir.
+
+### Testler
+- `FileNamingOrderTest` eklendi (11 carousel öğesi → 11 benzersiz ad, tek öğe eki yok, video
+  uzantısıyla sıra eki) — toplam **204 birim testi**.
+
 ## [1.0.30] - 2026-12-20
 
 ### Düzeltilen

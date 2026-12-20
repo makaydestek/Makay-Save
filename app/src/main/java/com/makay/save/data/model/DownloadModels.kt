@@ -23,7 +23,9 @@ data class DownloadRecord(
     val error: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null,
-    val retryCount: Int = 0
+    val retryCount: Int = 0,
+    /** Çoklu (carousel/toplu) indirmede sıra numarası (1'den başlar); dosya adını benzersizleştirir. */
+    val orderIndex: Int = 0
 ) {
     val platform: SocialPlatform get() = SocialPlatform.fromId(platformId)
     val type: MediaType get() = MediaType.fromId(typeId)
@@ -36,7 +38,7 @@ data class DownloadRecord(
         const val STATUS_CANCELLED = "cancelled"
         const val STATUS_PAUSED = "paused"
 
-        fun newFor(item: MediaItem, sourceUrl: String, id: String = newId()): DownloadRecord =
+        fun newFor(item: MediaItem, sourceUrl: String, id: String = newId(), orderIndex: Int = 0): DownloadRecord =
             DownloadRecord(
                 id = id,
                 url = item.url,
@@ -49,7 +51,8 @@ data class DownloadRecord(
                 sourceUrl = sourceUrl,
                 originalName = com.makay.save.worker.FileNaming.originalNameFromUrl(item.url),
                 progress = 0,
-                status = STATUS_QUEUED
+                status = STATUS_QUEUED,
+                orderIndex = orderIndex
             )
 
         fun newId(): String = java.util.UUID.randomUUID().toString()

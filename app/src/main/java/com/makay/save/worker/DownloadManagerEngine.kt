@@ -876,7 +876,8 @@ object FileNaming {
             user != null -> "${user}_${idPart}"
             else -> "makaysave_${idPart}"
         }
-        return FormatUtils.sanitizeFileName(raw, 80)
+        val sanitized = FormatUtils.sanitizeFileName(raw, 80)
+        return if (record.orderIndex > 0) "${sanitized}_${record.orderIndex}" else sanitized
     }
 
     /** Orijinal/anlamlı dosya adı (uzantı dahil) üretir. */

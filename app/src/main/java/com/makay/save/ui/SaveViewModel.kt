@@ -393,7 +393,12 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val freshSet = freshItems.toSet()
-        val records = items.filter { it.url in freshSet }.map { DownloadRecord.newFor(it, sourceUrl) }
+        val chosen = items.filter { it.url in freshSet }
+        // Aynı gönderinin birden çok medyası (carousel) aynı açıklamayı paylaşır → dosya adı
+        // çakışmasın diye sıra numarası verilir (_1, _2 ...).
+        val records = chosen.mapIndexed { idx, item ->
+            DownloadRecord.newFor(item, sourceUrl, orderIndex = if (chosen.size > 1) idx + 1 else 0)
+        }
         engine.enqueue(records)
         val suffix = if (skipped > 0) com.makay.save.util.Lang.t(" ($skipped zaten indirildi, atlandı)", " ($skipped already downloaded, skipped)") else ""
         _resolve.update { it.copy(infoMessage = com.makay.save.util.Lang.t("İndirme başlatıldı: ${records.size} dosya$suffix", "Download started: ${records.size} file(s)$suffix")) }

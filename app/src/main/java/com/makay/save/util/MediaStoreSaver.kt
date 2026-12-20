@@ -133,8 +133,11 @@ object MediaStoreSaver {
             MediaType.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             MediaType.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
+        // Aynı klasörde aynı ada sahip dosya varsa benzersiz ad üret (ör. "ad (1).jpg"):
+        // bazı cihazlarda aynı adla ikinci insert önceki dosyanın üzerine yazabiliyor.
+        val uniqueName = uniqueDisplayName(resolver, collection, relativePath(type, folder), displayName)
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath(type, folder))
             put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -158,7 +161,38 @@ object MediaStoreSaver {
         // IS_PENDING = 0 → medya galeride görünür
         val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
         runCatching { resolver.update(uri, done, null, null) }
-        return SavedFile(uri = uri, displayPath = "${relativePath(type, folder)}/$displayName", sizeBytes = size)
+        return SavedFile(uri = uri, displayPath = "${relativePath(type, folder)}/$uniqueName", sizeBytes = size)
+    }
+
+    /**
+     * Hedef klasörde aynı adlı dosya varsa "ad (1).ext", "ad (2).ext" ... biçiminde benzersiz ad üretir.
+     * Sorgu başarısız olursa ad olduğu gibi döner (insert yine denenir).
+     */
+    internal fun uniqueDisplayName(
+        resolver: ContentResolver,
+        collection: Uri,
+        relativePath: String,
+        displayName: String
+    ): String {
+        val exists: (String) -> Boolean = { candidate ->
+            runCatching {
+                resolver.query(
+                    collection,
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
+                    arrayOf(relativePath, candidate),
+                    null
+                )?.use { it.moveToFirst() } ?: false
+            }.getOrDefault(false)
+        }
+        if (!exists(displayName)) return displayName
+        val base = displayName.substringBeforeLast('.', displayName)
+        val ext = displayName.substringAfterLast('.', "")
+        for (i in 1..999) {
+            val candidate = if (ext.isEmpty()) "$base ($i)" else "$base ($i).$ext"
+            if (!exists(candidate)) return candidate
+        }
+        return "${base}_${System.currentTimeMillis()}" + if (ext.isEmpty()) "" else ".$ext"
     }
 
     @Suppress("DEPRECATION")

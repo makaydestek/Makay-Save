@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +66,11 @@ fun GalleryScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
     var loading by remember { mutableStateOf(true) }
     var platformFilter by remember { mutableStateOf<String?>(null) }
     var typeFilter by remember { mutableStateOf<MediaType?>(null) }
+    // Seçim modu + çoklu silme
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteBusy by remember { mutableStateOf(false) }
 
     suspend fun reload() {
         loading = true
@@ -88,10 +94,36 @@ fun GalleryScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
-            title = loc("Galeri", "Gallery"),
+            title = if (selectionMode) loc("Seçili: ${selectedIds.size}", "Selected: ${selectedIds.size}") else loc("Galeri", "Gallery"),
             onBack = onBack,
             actions = {
-                SecondaryButton(text = loc("Yenile", "Refresh"), icon = AppIcons.Refresh, onClick = { scope.launch { reload() } })
+                if (selectionMode) {
+                    SecondaryButton(
+                        text = loc("Sil", "Delete"),
+                        icon = AppIcons.Delete,
+                        enabled = selectedIds.isNotEmpty() && !deleteBusy,
+                        onClick = { confirmDelete = true }
+                    )
+                    SecondaryButton(
+                        text = loc("İptal", "Cancel"),
+                        onClick = {
+                            selectionMode = false
+                            selectedIds = emptySet()
+                        }
+                    )
+                } else {
+                    if (filtered.isNotEmpty()) {
+                        SecondaryButton(
+                            text = loc("Seç", "Select"),
+                            icon = AppIcons.Check,
+                            onClick = {
+                                selectionMode = true
+                                selectedIds = emptySet()
+                            }
+                        )
+                    }
+                    SecondaryButton(text = loc("Yenile", "Refresh"), icon = AppIcons.Refresh, onClick = { scope.launch { reload() } })
+                }
             }
         )
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -147,15 +179,70 @@ fun GalleryScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(filtered, key = { it.id }) { item ->
-                    GalleryCell(item = item) { openGalleryItem(context, item) }
+                    GalleryCell(
+                        item = item,
+                        selectionMode = selectionMode,
+                        selected = item.id in selectedIds
+                    ) {
+                        if (selectionMode) {
+                            selectedIds = if (item.id in selectedIds) selectedIds - item.id else selectedIds + item.id
+                        } else {
+                            openGalleryItem(context, item)
+                        }
+                    }
                 }
             }
         }
     }
+
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!deleteBusy) confirmDelete = false },
+            title = { Text(loc("${selectedIds.size} medya silinsin mi?", "Delete ${selectedIds.size} media items?")) },
+            text = { Text(loc("Seçilen dosyalar cihazdan ve galeriden kalıcı olarak silinir. Bu işlem geri alınamaz.", "Selected files are permanently deleted from the device and gallery. This cannot be undone.")) },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleteBusy,
+                    onClick = {
+                        deleteBusy = true
+                        scope.launch {
+                            val targets = media.filter { it.id in selectedIds }
+                            val deleted = withContext(Dispatchers.IO) {
+                                var ok = 0
+                                targets.forEach { item ->
+                                    val res = runCatching { context.contentResolver.delete(item.uri, null, null) }.getOrDefault(0)
+                                    if (res > 0) ok++
+                                }
+                                ok
+                            }
+                            deleteBusy = false
+                            confirmDelete = false
+                            selectionMode = false
+                            selectedIds = emptySet()
+                            AppNotice.show(
+                                com.makay.save.util.Lang.t(
+                                    "$deleted medya silindi", "$deleted media item(s) deleted", context
+                                )
+                            )
+                            reload()
+                        }
+                    }
+                ) { Text(tr("Sil"), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }, enabled = !deleteBusy) { Text(tr("İptal")) }
+            }
+        )
+    }
 }
 
 @Composable
-private fun GalleryCell(item: MediaGalleryLoader.GalleryMedia, onClick: () -> Unit) {
+private fun GalleryCell(
+    item: MediaGalleryLoader.GalleryMedia,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
     val context = LocalContext.current
     Box(
         modifier = Modifier
@@ -202,6 +289,24 @@ private fun GalleryCell(item: MediaGalleryLoader.GalleryMedia, onClick: () -> Un
                 .padding(horizontal = 5.dp, vertical = 2.dp)
         ) {
             Text(item.platform.emoji, style = MaterialTheme.typography.labelSmall, color = Color.White)
+        }
+        // Seçim modunda onay rozeti
+        if (selectionMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(24.dp)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary else Color(0x99000000),
+                        androidx.compose.foundation.shape.CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Text("✓", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
         }
         if (item.type == MediaType.VIDEO && item.durationMs > 0) {
             Box(
