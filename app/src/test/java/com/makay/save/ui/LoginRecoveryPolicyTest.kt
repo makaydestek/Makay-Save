@@ -11,15 +11,17 @@ import org.junit.Test
 class LoginRecoveryPolicyTest {
 
     @Test
-    fun blankPageDetectionRequiresNoTextInputOrRoot() {
+    fun blankPageDetectionRequiresNoVisibleTextOrInput() {
         assertTrue(LoginRecoveryPolicy.isBlankPage(textLength = 0, hasInput = false, hasRoot = false))
         assertTrue(LoginRecoveryPolicy.isBlankPage(textLength = 5, hasInput = false, hasRoot = false))
+        // Siyah ekranda React kökü DOM'da bulunabilir; kök varlığı "çizildi" kanıtı değildir
+        assertTrue(LoginRecoveryPolicy.isBlankPage(textLength = 0, hasInput = false, hasRoot = true))
         // JS çalıştırılamadıysa (t < 0) karar verilmez
         assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = -1, hasInput = false, hasRoot = false))
-        // Form veya uygulama kökü varsa sayfa çizilmiştir
+        // Form alanı veya görünür metin varsa sayfa çizilmiştir
         assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = 0, hasInput = true, hasRoot = false))
-        assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = 0, hasInput = false, hasRoot = true))
         assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = 500, hasInput = false, hasRoot = false))
+        assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = 20, hasInput = false, hasRoot = false))
     }
 
     @Test

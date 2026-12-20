@@ -159,6 +159,7 @@ fun ProfileScanScreen(
                             settings.userAgentString = Http.MOBILE_UA
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            disableForceDark()
                             attachDownloadHandler(this, ctx)
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

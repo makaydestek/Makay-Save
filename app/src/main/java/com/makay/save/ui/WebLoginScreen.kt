@@ -238,6 +238,7 @@ fun WebLoginScreen(
                             settings.mediaPlaybackRequiresUserGesture = true
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            disableForceDark()
                             attachDownloadHandler(this, ctx)
                             // Giriş sonrası oturumu JS ile doğrulamak için köprü (yalnızca bu ekranda)
                             addJavascriptInterface(object {
@@ -711,6 +712,7 @@ fun WebBrowseScreen(
                             settings.mediaPlaybackRequiresUserGesture = true
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            disableForceDark()
                             attachDownloadHandler(this, ctx)
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -756,6 +758,23 @@ fun WebBrowseScreen(
                     CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp))
                 }
             }
+        }
+    }
+}
+
+/**
+ * WebView'da zorunlu koyu tema (force dark / algorithmic darkening) dönüşümünü kapatır.
+ * Uygulama koyu temadayken Android 13+ WebView, sitenin renklerini kendiliğinden karartır;
+ * Instagram'ın kendi koyu CSS'iyle birleşince "siyah üzerine siyah" → tamamen siyah ekran oluşur.
+ * Giriş / gizli tarayıcı / profil WebView'larında çağrılır.
+ */
+@Suppress("DEPRECATION")
+internal fun WebView.disableForceDark() {
+    runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            settings.isAlgorithmicDarkeningAllowed = false
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            settings.forceDark = WebSettings.FORCE_DARK_OFF
         }
     }
 }

@@ -34,11 +34,12 @@ object LoginRecoveryPolicy {
 
     /**
      * Sayfa boş mu? JS çalıştırılamadıysa (t < 0) karar verme — yanlışlıkla yeniden yükleme.
-     * Görünür metin yoksa, giriş alanı/formu yoksa ve bilinen uygulama kökü yoksa boştur.
+     * Siyah ekranda React kökü (`#react-root`/`main`) DOM'da var olabilir; bu yüzden kökün
+     * varlığı "çizildi" kanıtı sayılmaz. Karar: görünür metin yok VE giriş alanı yoksa boştur.
      */
-    fun isBlankPage(textLength: Int, hasInput: Boolean, hasRoot: Boolean): Boolean {
+    fun isBlankPage(textLength: Int, hasInput: Boolean, hasRoot: Boolean = false): Boolean {
         if (textLength < 0) return false
-        return textLength < 12 && !hasInput && !hasRoot
+        return textLength < 12 && !hasInput
     }
 
     /** Sıradaki UA indeksi; tükendiyse null. */

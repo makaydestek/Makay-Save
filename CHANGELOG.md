@@ -3,6 +3,21 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.18] - 2026-12-20
+
+### Düzeltilen
+- **Giriş WebView'ının tamamen siyah kalması (asıl neden)**: Uygulama koyu temadayken
+  Android 13+ WebView, Instagram sayfasını zorla karartıyor ("algorithmic darkening"); sitenin
+  kendi koyu CSS'iyle birleşince siyah üzerine siyah → hiçbir içerik görünmüyordu. Giriş, gizli
+  tarayıcı ve profil WebView'larında zorunlu koyu tema dönüşümü kapatıldı (`disableForceDark`:
+  API 33+ `isAlgorithmicDarkeningAllowed=false`, API 29–32 `FORCE_DARK_OFF`).
+- **Boş sayfa tespiti sıkılaştırıldı**: Siyah ekranda React kökü DOM'da bulunabildiği için
+  "kök var → sayfa çizildi" varsayımı kurtarma denemelerini engelliyordu. Artık görünür metin
+  yok VE giriş alanı yoksa sayfa boş sayılır; çerez/önbellek temizlenip farklı User-Agent'larla
+  otomatik yeniden deneme devreye girer.
+- v1.0.17'deki tanılama ve hata kartı (WebView sürümü, "WebView'ı güncelle", "Tarayıcıda aç")
+  korunuyor.
+
 ## [1.0.17] - 2026-12-20
 
 ### Düzeltilen
