@@ -3,6 +3,19 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.25] - 2026-12-20
+
+### Eklenen
+- **Google Şifreler / sistem autofill desteği**:
+  - Yerel giriş dialogundaki **kullanıcı adı** (`AUTOFILL_HINT_USERNAME` /
+    `AUTOFILL_HINT_EMAIL_ADDRESS`) ve **şifre** (`AUTOFILL_HINT_PASSWORD`) alanları Android
+    autofill'e uygun `EditText` tabanlı `AutofillField` bileşenine geçirildi. Alana
+    dokununca Google Şifreler öneri ekranı açılır, kayıtlı hesap seçilince alanlar otomatik
+    dolar (hatalı/yanlış şifre denemelerini azaltır).
+  - WebView giriş sayfasında `importantForAutofill = IMPORTANT_FOR_AUTOFILL_YES` etkinleştirildi
+    — sayfadaki Instagram giriş formu da Google Şifreler önerilerini alır.
+  - 2FA doğrulama kodu alanı sayısal klavyeye ayarlandı.
+
 ## [1.0.24] - 2026-12-20
 
 ### Düzeltilen

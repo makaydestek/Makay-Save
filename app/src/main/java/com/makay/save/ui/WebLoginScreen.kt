@@ -321,6 +321,8 @@ fun WebLoginScreen(
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
+                            // Google Şifreler / sistem autofill önerileri giriş formuna gelsin
+                            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
                             // Gerçek WebView sürümüne uygun UA: sunucu uyumlu JS paketi döndürsün
                             settings.userAgentString = initialUa
                             settings.mediaPlaybackRequiresUserGesture = true
@@ -662,28 +664,29 @@ fun WebLoginScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (native2faId == null) {
-                        androidx.compose.material3.OutlinedTextField(
+                        AutofillField(
                             value = nativeUser,
                             onValueChange = { nativeUser = it },
-                            label = { Text(loc("Kullanıcı adı", "Username")) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            hint = loc("Kullanıcı adı", "Username"),
+                            autofillHints = arrayOf(
+                                android.view.View.AUTOFILL_HINT_USERNAME,
+                                android.view.View.AUTOFILL_HINT_EMAIL_ADDRESS
+                            )
                         )
-                        androidx.compose.material3.OutlinedTextField(
+                        AutofillField(
                             value = nativePass,
                             onValueChange = { nativePass = it },
-                            label = { Text(tr("Şifre")) },
-                            singleLine = true,
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
+                            hint = tr("Şifre"),
+                            password = true,
+                            autofillHints = arrayOf(android.view.View.AUTOFILL_HINT_PASSWORD)
                         )
                     } else {
-                        androidx.compose.material3.OutlinedTextField(
+                        AutofillField(
                             value = nativeCode,
                             onValueChange = { nativeCode = it },
-                            label = { Text(loc("Doğrulama kodu", "Verification code")) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            hint = loc("Doğrulama kodu", "Verification code"),
+                            number = true,
+                            autofillHints = emptyArray()
                         )
                     }
                     nativeError?.let { err ->
@@ -1092,3 +1095,58 @@ private fun decodeJsResult(raw: String?): JSONObject? {
     }.getOrNull()
 }
 
+
+
+/**
+ * Google Şifreler / sistem autofill önerileriyle çalışan giriş alanı.
+ * Compose 1.7'nin ContentType API'si internal olduğu için Android EditText'in
+ * setAutofillHints mekanizması kullanılır (autofill servisi alana dokununca öneri gösterir).
+ */
+@Composable
+private fun AutofillField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    autofillHints: Array<String>,
+    password: Boolean = false,
+    number: Boolean = false
+) {
+    val context = LocalContext.current
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    AndroidView(
+        factory = { ctx ->
+            android.widget.EditText(ctx).apply {
+                this.hint = hint
+                inputType = when {
+                    password -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    number -> android.text.InputType.TYPE_CLASS_NUMBER
+                    else -> android.text.InputType.TYPE_CLASS_TEXT
+                }
+                setAutofillHints(*autofillHints)
+                importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
+                isSingleLine = true
+                setText(value)
+                setTextColor(if (dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK)
+                setHintTextColor(android.graphics.Color.GRAY)
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        val next = s?.toString().orEmpty()
+                        if (next != value) onValueChange(next)
+                    }
+                    override fun afterTextChanged(s: android.text.Editable?) {}
+                })
+            }
+        },
+        update = { edit ->
+            if (edit.text.toString() != value) {
+                edit.setText(value)
+                edit.setSelection(value.length)
+            }
+            edit.hint = hint
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    )
+}
