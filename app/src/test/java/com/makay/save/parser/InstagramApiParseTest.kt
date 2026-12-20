@@ -52,6 +52,20 @@ class InstagramApiParseTest {
     }
 
     @Test
+    fun graphQlResponseIsParsed() {
+        val json = """
+        {"data":{"xdt_shortcode_media":{"shortcode":"ABC","owner":{"username":"nasa"},
+          "image_versions2":{"candidates":[
+            {"url":"https://scontent.cdninstagram.com/v/t51.2885-15/photo_n.jpg","width":1080,"height":1350}
+          ]},"video_versions":[]}}}
+        """.trimIndent()
+        val items = InstagramParser.parseJson(json, LinkUtils.parseLink("https://www.instagram.com/p/ABC/"), "best")
+        assertEquals(1, items.size)
+        assertTrue(items.first().url.contains("photo_n.jpg"))
+        assertEquals("nasa", items.first().username)
+    }
+
+    @Test
     fun junkAssetsAreFilteredFromApiJson() {
         val json = """
         {"items":[{"image_versions2":{"candidates":[

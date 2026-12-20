@@ -141,6 +141,10 @@ object Http {
     @Volatile
     var authedClient: OkHttpClient = client
 
+    /** Instagram girişinde kullanılan UA: oturum bu parmak izine bağlı olabilir. */
+    @Volatile
+    var instagramUserAgent: String? = null
+
     const val DESKTOP_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     const val MOBILE_UA =
@@ -236,6 +240,14 @@ class SessionStore(context: Context) {
     }
 
     fun username(platformId: String): String = secure.getString(KEY_USERNAME + platformId)
+
+    /** Platforma özel küçük meta değeri (ör. girişte kullanılan UA). */
+    fun putMeta(platformId: String, key: String, value: String) {
+        secure.saveString("sess_meta_${platformId}_$key", value, commit = true)
+    }
+
+    fun meta(platformId: String, key: String): String =
+        secure.getString("sess_meta_${platformId}_$key")
 
     /** Bir Set-Cookie / Cookie başlığını jar'a ekler. */
     fun addCookieHeader(platformId: String, url: String, cookieHeader: String) {

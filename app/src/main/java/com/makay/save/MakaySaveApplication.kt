@@ -65,6 +65,8 @@ class MakaySaveApplication : Application() {
         // Oturum çerezlerini yükle ve OkHttp istemcisini kur
         sessionStore = SessionStore.get(this)
         sessionStore.init()
+        // Girişte kullanılan UA saklandıysa oturumlu İsteklerde aynı UA kullanılır
+        Http.instagramUserAgent = sessionStore.meta("instagram", "ua").takeIf { it.isNotBlank() }
         registerSessionHosts(sessionStore)
         Http.authedClient = Http.client.newBuilder()
             .cookieJar(sessionStore.cookieJar())

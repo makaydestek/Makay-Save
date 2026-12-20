@@ -3,6 +3,28 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.28] - 2026-12-20
+
+### Düzeltilen
+- **Oturum bağlı görünüyor ama bağlantı "giriş gerektiriyor" diyordu (indirme yok)**:
+  Giriş başarılı olsa da oturumlu API/HTML istekleri `LOGIN_REQUIRED` dönüyordu. Kök neden:
+  oturum, giriş sırasında kullanılan **User-Agent / cihaz parmak izine bağlı**; API isteklerinde
+  farklı (sabit mobil) UA ve eksik başlıklar kullanılıyordu. Düzeltmeler:
+  - Girişte kullanılan UA (`WebSettings.getDefaultUserAgent`) artık oturumla birlikte saklanır
+    (`SessionStore.putMeta("instagram","ua")`) ve **tüm Instagram isteklerinde (HTML + API)
+    aynı UA** kullanılır.
+  - Oturumlu isteklere tam tarayıcı başlık seti eklendi: açık `Cookie`, `X-CSRFToken`,
+    `X-Mid`, `X-IG-App-ID`, `X-ASBD-ID`, `X-IG-WWW-Claim: 0`, `X-Requested-With`,
+    `Referer` (gönderi URL'si), `Origin`, `Sec-Fetch-*` başlıkları.
+  - Yeni yedek çözüm yolu: **GraphQL** (`doc_id=8845758582119845`) ve oturumlu sayfa JSON
+    (`/p/{shortcode}/?__a=1&__d=dis`) denemeleri; mobil API (`i.instagram.com`) önce.
+  - Her API denemesi Teşhis günlüğüne yazılır (`IG API yanıtı: HTTP kod len=.. json=..`) ve
+    başarısızsa Bağlantı Sonucu mesajında `[HTTP 401 ...]` gibi özet gösterilir.
+- "Son bağlantılar" akışı da aynı oturumlu çözümlemeden geçer.
+
+### Testler
+- GraphQL yanıtı ayrıştırma testi eklendi — toplam **199 birim testi**.
+
 ## [1.0.27] - 2026-12-20
 
 ### Düzeltilen

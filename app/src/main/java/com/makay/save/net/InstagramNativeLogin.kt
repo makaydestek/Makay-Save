@@ -224,7 +224,12 @@ object InstagramNativeLogin {
                 val snippet = body.replace(Regex("\\s+"), " ").take(120)
                 return Outcome.Failure("Giriş sunucusu beklenmeyen yanıt döndürdü (HTTP $code) $snippet".trim())
             }
-            parseResponse(body, fallbackUsername = username.trim())
+            val outcome = parseResponse(body, fallbackUsername = username.trim())
+            if (outcome is Outcome.Success) {
+                Http.instagramUserAgent = agent
+                runCatching { sessionStore.putMeta(SocialPlatform.INSTAGRAM.id, "ua", agent) }
+            }
+            outcome
         }.getOrElse { e ->
             SoftErrorLogger.warn("IGNativeLogin", "Giriş hatası", e)
             Outcome.Failure(e.message ?: "Ağ hatası")

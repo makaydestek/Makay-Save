@@ -197,11 +197,15 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             val emptyMessage = when {
                 result.items.isNotEmpty() -> null
                 needsWebLogin -> null
-                sessionLinked -> com.makay.save.util.Lang.t(
-                    "Bağlantıdan medya alınamadı. Instagram bağlantısının herkese açık olduğundan emin olun ya da Teşhis raporunu paylaşın.",
-                    "Could not get media from the link. Make sure the Instagram post is public or share the diagnostics report.",
-                    getApplication()
-                )
+                sessionLinked -> {
+                    val generic = com.makay.save.util.Lang.t(
+                        "Bağlantıdan medya alınamadı. Instagram bağlantısının herkese açık olduğundan emin olun ya da Teşhis raporunu paylaşın.",
+                        "Could not get media from the link. Make sure the Instagram post is public or share the diagnostics report.",
+                        getApplication()
+                    )
+                    val diag = Regex("""\[.*]""").find(result.errorMessage.orEmpty())?.value.orEmpty()
+                    if (diag.isNotBlank()) generic + "\n" + diag else generic
+                }
                 else -> result.errorMessage ?: tr("Medya bulunamadı")
             }
             _resolve.update {
