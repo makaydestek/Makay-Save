@@ -66,6 +66,28 @@ class InstagramApiParseTest {
     }
 
     @Test
+    fun sidecarGraphQlChildrenYieldAllCarouselItems() {
+        // Eski GraphQL/web carousel formatı: edge_sidecar_to_children.edges[].node
+        val json = """
+        {"data":{"xdt_shortcode_media":{"shortcode":"DhDhSKbDZNc","owner":{"username":"nasa"},
+          "display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/cover_n.jpg",
+          "edge_sidecar_to_children":{"edges":[
+            {"node":{"display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/s1_n.jpg","is_video":false}},
+            {"node":{"display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/s2_n.jpg","is_video":false}},
+            {"node":{"display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/s3_n.jpg","is_video":true,
+              "video_url":"https://scontent.cdninstagram.com/v/t50.2886-16/s3_n.mp4"}}
+          ]}}}}
+        """.trimIndent()
+        val items = InstagramParser.parseJson(json, LinkUtils.parseLink("https://www.instagram.com/p/DhDhSKbDZNc/"), "best")
+        assertEquals(3, items.size)
+        assertTrue(items.any { it.url.contains("s1_n.jpg") })
+        assertTrue(items.any { it.url.contains("s2_n.jpg") })
+        assertTrue(items.any { it.url.contains("s3_n.mp4") })
+        assertTrue(items[1].isCarouselChild)
+        assertTrue(items[2].isCarouselChild)
+    }
+
+    @Test
     fun junkAssetsAreFilteredFromApiJson() {
         val json = """
         {"items":[{"image_versions2":{"candidates":[

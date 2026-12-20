@@ -193,33 +193,37 @@ class ScraperRepository {
     // ---------------------------------------------------------------------
 
     private fun resolveInstagram(link: ParsedLink, quality: String): MediaExtractionResult {
-        val html = fetchHtml(link.url, mobile = false, platformId = "instagram")
-        val items = html?.let { InstagramParser.parse(it, link, quality).filter { item -> !isJunkMediaUrl(item.url) } }
-            .orEmpty()
-        if (items.isNotEmpty()) {
-            return MediaExtractionResult(
-                sourceUrl = link.url,
-                platform = SocialPlatform.INSTAGRAM,
-                kind = link.kind,
-                items = items,
-                username = link.username ?: items.firstOrNull()?.username,
-                caption = items.firstOrNull()?.caption
-            )
-        }
-        // Hızlı yol girişsiz kabuk döndürdüyse oturumlu Instagram API üzerinden dene
-        // (WebView bu cihazda sayfa çizemese bile oturum çerezleriyle medya çekilebilir)
+        fun resultOf(items: List<MediaItem>) = MediaExtractionResult(
+            sourceUrl = link.url,
+            platform = SocialPlatform.INSTAGRAM,
+            kind = link.kind,
+            items = items,
+            username = link.username ?: items.firstOrNull()?.username,
+            caption = items.firstOrNull()?.caption
+        )
+
         val diag = StringBuilder()
-        val apiItems = resolveInstagramViaApi(link, quality, diag)
-        if (apiItems.isNotEmpty()) {
-            return MediaExtractionResult(
-                sourceUrl = link.url,
-                platform = SocialPlatform.INSTAGRAM,
-                kind = link.kind,
-                items = apiItems,
-                username = link.username ?: apiItems.firstOrNull()?.username,
-                caption = apiItems.firstOrNull()?.caption
-            )
+        // Oturum varsa ve gönderi/kısa-kodlu içerikse: önce API (carousel'in TÜM slaytlarını döner),
+        // sonra sayfa HTML'i. Sayfa HTML'i tek slaytlık (img_index) içerik döndürebildiği için
+        // API öncelikli tutulur — aksi hâlde carousel'de yalnızca 1 medya gelir.
+        val shortcode = link.shortcode
+        val apiFirst = !shortcode.isNullOrBlank() && link.kind != LinkKind.PROFILE && hasInstagramSession()
+        if (apiFirst) {
+            val apiItems = resolveInstagramViaApi(link, quality, diag)
+            if (apiItems.isNotEmpty()) return resultOf(apiItems)
         }
+
+        val html = fetchHtml(link.url, mobile = false, platformId = "instagram")
+        val htmlItems = html?.let { InstagramParser.parse(it, link, quality) }
+            ?.filter { item -> !isJunkMediaUrl(item.url) }
+            .orEmpty()
+        if (htmlItems.isNotEmpty()) return resultOf(htmlItems)
+
+        if (!apiFirst) {
+            val apiItems = resolveInstagramViaApi(link, quality, diag)
+            if (apiItems.isNotEmpty()) return resultOf(apiItems)
+        }
+
         if (html == null) return failure(link, platformId = "instagram")
         val base = failure(link, platformId = "instagram", html = html)
         val detail = diag.toString().trim()

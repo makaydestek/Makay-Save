@@ -222,7 +222,22 @@ internal object InstagramParser {
                 ?.takeIf { it.isJsonObject }?.asJsonObject?.get("user")?.takeIf { it.isJsonObject }?.asJsonObject,
             listOf("username")
         )
-        extractFromJson(obj, link.copy(username = ownerUser ?: link.username), quality, items)
+        val jsonLink = link.copy(username = ownerUser ?: link.username)
+        // Eski GraphQL/web formatı: carousel çocukları edge_sidecar_to_children.edges[].node içinde
+        // (carousel_media yoksa bu formdan tüm slaytlar toplanır).
+        val sidecar = JsonWalker.findFirstObject(obj) { it.has("edge_sidecar_to_children") }
+        if (sidecar != null) {
+            val children = JsonWalker.firstObject(sidecar, listOf("edge_sidecar_to_children"))
+            val edges = JsonWalker.arrayOf(children, "edges")
+            edges?.forEachIndexed { idx, edge ->
+                val node = edge.takeIf { it.isJsonObject }?.asJsonObject
+                    ?.get("node")?.takeIf { it.isJsonObject }?.asJsonObject
+                if (node != null) extractMediaNode(node, jsonLink, quality, items, isChild = idx > 0)
+            }
+        }
+        if (items.isEmpty()) {
+            extractFromJson(obj, jsonLink, quality, items)
+        }
         return ParserHelpers.dedupeItems(items.filter { !isJunkMediaUrl(it.url) })
     }
 

@@ -3,6 +3,26 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.29] - 2026-12-20
+
+### Düzeltilen
+- **Carousel (çoklu fotoğraf/video) gönderilerde yalnızca 1 medya geliyordu**: Oturumlu
+  sayfa HTML'i, linkteki `img_index` slaytına göre tek görsel döndürdüğü için `resolveInstagram`
+  HTML sonucunu kullanıp API'ye hiç gitmiyordu. Artık oturum varsa ve kısa kodlu gönderi/Reels
+  ise **önce API** denenir (carousel'in tüm slaytlarını döner), HTML yalnızca yedek kalır.
+  Ayrıca `InstagramParser.parseJson` eski GraphQL/web carousel biçimini
+  (`edge_sidecar_to_children.edges[].node`) da ayrıştırır; fotoğraf + video slaytlar birlikte
+  listelenir.
+- **Google Şifreler doğru platformun hesabını otomatik önermiyordu**: Autofill alanlarına
+  `ViewStructure.setWebDomain` eklendi (`WebDomainEditText`): Instagram giriş alanları
+  `instagram.com`, diğer platformlar kendi alan adlarıyla (`facebook.com`, `tiktok.com`,
+  `x.com`...) işaretlenir. Google Şifreler artık Gmail/WhatsApp kayıtları yerine ilgili
+  platformun kayıtlı hesabını otomatik eşleştirir; "Google Şifreler'den doldur" düğmesi
+  doğrudan doğru hesabı getirir.
+
+### Testler
+- `sidecarGraphQlChildrenYieldAllCarouselItems` testi eklendi — toplam **200 birim testi**.
+
 ## [1.0.28] - 2026-12-20
 
 ### Düzeltilen

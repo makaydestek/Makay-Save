@@ -676,6 +676,8 @@ fun WebLoginScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val pageDomain = runCatching { android.net.Uri.parse(platform.webOrigin).host }.getOrNull()
+                        ?.removePrefix("www.")
                     if (native2faId == null) {
                         AutofillField(
                             value = nativeUser,
@@ -684,14 +686,16 @@ fun WebLoginScreen(
                             autofillHints = arrayOf(
                                 android.view.View.AUTOFILL_HINT_USERNAME,
                                 android.view.View.AUTOFILL_HINT_EMAIL_ADDRESS
-                            )
+                            ),
+                            webDomain = pageDomain
                         )
                         AutofillField(
                             value = nativePass,
                             onValueChange = { nativePass = it },
                             hint = tr("Şifre"),
                             password = true,
-                            autofillHints = arrayOf(android.view.View.AUTOFILL_HINT_PASSWORD)
+                            autofillHints = arrayOf(android.view.View.AUTOFILL_HINT_PASSWORD),
+                            webDomain = pageDomain
                         )
                     } else {
                         AutofillField(
@@ -699,7 +703,8 @@ fun WebLoginScreen(
                             onValueChange = { nativeCode = it },
                             hint = loc("Doğrulama kodu", "Verification code"),
                             number = true,
-                            autofillHints = emptyArray()
+                            autofillHints = emptyArray(),
+                            webDomain = pageDomain
                         )
                     }
                     nativeError?.let { err ->
@@ -1123,14 +1128,16 @@ private fun AutofillField(
     autofillHints: Array<String>,
     password: Boolean = false,
     number: Boolean = false,
-    autofillTick: Int = 0
+    autofillTick: Int = 0,
+    webDomain: String? = null
 ) {
     val context = LocalContext.current
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     var lastTick by remember { mutableStateOf(autofillTick) }
     AndroidView(
         factory = { ctx ->
-            android.widget.EditText(ctx).apply {
+            WebDomainEditText(ctx).apply {
+                this.webDomain = webDomain
                 this.hint = hint
                 inputType = when {
                     password -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -1159,6 +1166,7 @@ private fun AutofillField(
                 edit.setSelection(value.length)
             }
             edit.hint = hint
+            (edit as? WebDomainEditText)?.webDomain = webDomain
             if (autofillTick != lastTick) {
                 lastTick = autofillTick
                 runCatching {
@@ -1284,14 +1292,16 @@ private fun InstagramLoginForm(
                         android.view.View.AUTOFILL_HINT_USERNAME,
                         android.view.View.AUTOFILL_HINT_EMAIL_ADDRESS
                     ),
-                    autofillTick = userTick
+                    autofillTick = userTick,
+                    webDomain = "instagram.com"
                 )
                 AutofillField(
                     value = password,
                     onValueChange = { password = it },
                     hint = tr("Şifre"),
                     password = true,
-                    autofillHints = arrayOf(android.view.View.AUTOFILL_HINT_PASSWORD)
+                    autofillHints = arrayOf(android.view.View.AUTOFILL_HINT_PASSWORD),
+                    webDomain = "instagram.com"
                 )
                 SecondaryButton(
                     text = loc("Google Şifreler'den doldur", "Fill from Google Password Manager"),
@@ -1305,7 +1315,8 @@ private fun InstagramLoginForm(
                     onValueChange = { code = it },
                     hint = loc("Doğrulama kodu", "Verification code"),
                     number = true,
-                    autofillHints = arrayOf("smsOTPCode", "one-time-code")
+                    autofillHints = arrayOf("smsOTPCode", "one-time-code"),
+                    webDomain = "instagram.com"
                 )
             }
             error?.let {
@@ -1336,5 +1347,30 @@ private fun InstagramLoginForm(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+
+/**
+ * Autofill framework'e alanın ait olduğu web alan adını (ör. instagram.com) bildiren EditText.
+ * Google Şifreler bu sayede uygulama içindeki alanı ilgili sitenin kayıtlı hesabıyla
+ * eşleştirir ve doğru platformun kullanıcı adı/şifresini önerir (Gmail/WhatsApp karışmaz).
+ */
+private class WebDomainEditText(context: android.content.Context) : android.widget.EditText(context) {
+    var webDomain: String? = null
+
+    override fun onProvideAutofillStructure(structure: android.view.ViewStructure, flags: Int) {
+        super.onProvideAutofillStructure(structure, flags)
+        applyWebDomain(structure)
+    }
+
+    override fun onProvideAutofillVirtualStructure(structure: android.view.ViewStructure, flags: Int) {
+        super.onProvideAutofillVirtualStructure(structure, flags)
+        applyWebDomain(structure)
+    }
+
+    private fun applyWebDomain(structure: android.view.ViewStructure) {
+        val domain = webDomain?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        runCatching { structure.setWebDomain(domain) }
     }
 }
