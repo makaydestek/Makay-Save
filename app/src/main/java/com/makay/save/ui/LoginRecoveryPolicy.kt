@@ -36,25 +36,17 @@ object LoginRecoveryPolicy {
         versionName?.trim()?.substringBefore('.')?.toIntOrNull()?.takeIf { it > 0 }
 
     /**
-     * Cihazın GERÇEK WebView sürümüne uygun mobil UA üretir.
-     * Örnek: major=90 → "... Chrome/90.0.0.0 Mobile Safari/537.36".
-     */
-    fun uaForVersion(versionName: String?): String? {
-        val major = majorVersion(versionName) ?: return null
-        return "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/$major.0.0.0 Mobile Safari/537.36"
-    }
-
-    /**
      * Denenecek User-Agent sırası:
-     *  1. Cihazın gerçek WebView sürümüne uygun UA (en uyumlu — sunucu eski paket verebilir)
+     *  1. **WebView'ın kendi gerçek varsayılan UA'sı** (`WebSettings.getDefaultUserAgent`) —
+     *     tarayıcı motoruyla birebir tutarlı; Instagram sahte/uyumsuz UA'ya boş sayfa döndürebilir.
+     *     Gerçek örnek: "... Chrome/159.0.8154.58 Mobile Safari/537.36".
      *  2. Standart mobil UA
-     *  3. Masaüstü Chrome UA (SSR/alternatif paket)
+     *  3. Masaüstü Chrome UA (alternatif istemci paketi)
      *  4. Reduced Android UA
      */
-    fun userAgents(webViewVersion: String?, mobile: String, desktop: String): List<String> =
+    fun userAgents(defaultUa: String?, mobile: String, desktop: String): List<String> =
         listOfNotNull(
-            uaForVersion(webViewVersion),
+            defaultUa?.trim()?.takeIf { it.isNotEmpty() },
             mobile,
             desktop,
             "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"

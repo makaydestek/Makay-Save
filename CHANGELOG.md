@@ -3,6 +3,21 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.21] - 2026-12-20
+
+### Düzeltilen
+- **Giriş sayfası WebView 159'da da açılmıyordu — sahte User-Agent**. Uygulama tüm sürümlerde
+  sabit `Chrome/124.0.0.0` UA'sı gönderiyor; cihazdaki WebView 159 iken bu tutarsızlık
+  Instagram'ın boş/bozuk sayfa döndürmesine yol açabiliyor. Artık **WebView'ın kendi gerçek
+  varsayılan UA'sı** (`WebSettings.getDefaultUserAgent`, ör. `Chrome/159.0.8154.58`) ilk
+  denemede kullanılır; geri düşüş UA'ları korunur.
+- **Canlı tanılama**: Giriş ekranındaki `WebView: ...` satırının yanına **"Teşhis"** düğmesi
+  eklendi. Dokununca WebView sürümü, kullanılan UA, yükleme durumu, son olaylar (sayfa
+  başlangıç/bitiş, HTTP/JS hataları, boş-sayfa kontrolleri) ve "Paylaş" (hata raporu) gösterilir.
+  Böylece sayfa açılmazsa sorunun tam aşaması ekrandan görülebilir.
+- `onReceivedError` / `onRenderProcessGone` / JS konsol hataları artık ekran içi olay
+  günlüğüne de yazılır.
+
 ## [1.0.20] - 2026-12-20
 
 ### Düzeltilen

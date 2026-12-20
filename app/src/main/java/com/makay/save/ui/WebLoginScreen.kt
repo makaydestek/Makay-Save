@@ -19,10 +19,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -30,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,10 +84,20 @@ fun WebLoginScreen(
     val context = LocalContext.current
     val webViewVersion = remember { com.makay.save.util.WebViewInfo.currentVersionName() }
     val webViewOutdated = remember { LoginRecoveryPolicy.isOutdatedWebView(webViewVersion) }
-    val uaList = remember { LoginRecoveryPolicy.userAgents(webViewVersion, Http.MOBILE_UA, Http.DESKTOP_UA) }
+    // WebView'ın kendi gerçek varsayılan UA'sı (motorla birebir tutarlı; sahte UA boş sayfa döndürebilir)
+    val defaultUa = remember { runCatching { android.webkit.WebSettings.getDefaultUserAgent(context) }.getOrNull() }
+    val uaList = remember { LoginRecoveryPolicy.userAgents(defaultUa, Http.MOBILE_UA, Http.DESKTOP_UA) }
+    val diagEvents = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
+    fun diag(msg: String) {
+        val line = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + " " + msg
+        if (diagEvents.size >= 40) diagEvents.removeAt(0)
+        diagEvents.add(line)
+        SoftErrorLogger.debug("WebLogin", msg)
+    }
     var uaIndex by remember { mutableStateOf(0) }
     var softwareTried by remember { mutableStateOf(false) }
     var webError by remember { mutableStateOf<String?>(null) }
+    var showDiag by remember { mutableStateOf(false) }
     var pageCheckToken by remember { mutableStateOf(0) }
     val pageLoadToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
     val pageStartedAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
@@ -104,6 +118,7 @@ fun WebLoginScreen(
                 webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
             }
         }
+        diag("reload ua=" + ua.take(90) + " sw=" + software)
         webView.settings.userAgentString = ua
         pageCheckToken++
         pageLoadToken.incrementAndGet()
@@ -136,10 +151,7 @@ fun WebLoginScreen(
                 val readyState = d?.optString("rs", "") ?: ""
                 val blank = d == null || LoginRecoveryPolicy.isBlankPage(textLen, hasInput, hasRoot)
                 val elapsed = System.currentTimeMillis() - pageStartedAt.get()
-                SoftErrorLogger.debug(
-                    "WebLogin",
-                    "Sayfa kontrolü: textLen=$textLen input=$hasInput root=$hasRoot rs=$readyState blank=$blank elapsed=${elapsed}ms ua=$uaIndex sw=$softwareTried"
-                )
+                diag("check textLen=" + textLen + " input=" + hasInput + " root=" + hasRoot + " rs=" + readyState + " blank=" + blank + " elapsed=" + elapsed + "ms ua=" + uaIndex + " sw=" + softwareTried)
                 if (!blank) {
                     webError = null
                     pageStatus = ""
@@ -318,10 +330,13 @@ fun WebLoginScreen(
                                     loading = true
                                     pageLoadToken.incrementAndGet()
                                     pageStartedAt.set(System.currentTimeMillis())
+                                    diag("start " + (url ?: "").take(90))
+                                    webError = null
                                 }
 
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     loading = false
+                                    diag("finish " + (url ?: "").take(90) + " title=" + (view.title ?: "").take(40))
                                     // Oturum çerezlerini kalıcı hale getir (çıkış yapılmadıysa)
                                     runCatching { CookieManager.getInstance().flush() }
                                     // Her sayfa yüklemesinde çerezleri kavanoza aktar ve oturum göstergesini güncelle
@@ -342,6 +357,7 @@ fun WebLoginScreen(
                                 ) {
                                     if (request.isForMainFrame) {
                                         loading = false
+                                        diag("ERROR main " + error.errorCode + " " + error.description)
                                         SoftErrorLogger.warn(
                                             "WebLogin",
                                             "WebView ana çerçeve hatası: ${error.errorCode} ${error.description}"
@@ -356,6 +372,7 @@ fun WebLoginScreen(
                                     errorResponse: WebResourceResponse
                                 ) {
                                     if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                                        diag("HTTP " + errorResponse.statusCode + " " + request.url.toString().take(80))
                                         SoftErrorLogger.warn(
                                             "WebLogin",
                                             "WebView HTTP ${errorResponse.statusCode} ${request.url}"
@@ -365,6 +382,7 @@ fun WebLoginScreen(
                                 }
 
                                 override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+                                    diag("RENDER_CRASH didCrash=" + detail?.didCrash())
                                     SoftErrorLogger.warn("WebLogin", "WebView işlemi çöktü (didCrash=${detail?.didCrash()})")
                                     webError = com.makay.save.util.Lang.t("Tarayıcı bileşeni çöktü. Tekrar deneyin.", "Browser component crashed. Try again.", context)
                                     return true
@@ -382,6 +400,7 @@ fun WebLoginScreen(
 
                                 override fun onConsoleMessage(msg: android.webkit.ConsoleMessage?): Boolean {
                                     if (msg != null && msg.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                        diag("JSERR " + (msg.message() ?: "").take(120))
                                         SoftErrorLogger.warn("WebLogin", "JS konsol hatası: ${msg.message()?.take(160)}")
                                     }
                                     return true
@@ -504,12 +523,21 @@ fun WebLoginScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                // Tanılama: cihazdaki WebView sürümü (sorun bildirirken belirtmek için)
-                Text(
-                    "WebView: ${webViewVersion ?: "bilinmiyor"}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // Tanılama: cihazdaki WebView sürümü + canlı olay günlüğü (dokununca açılır)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "WebView: " + (webViewVersion ?: "bilinmiyor"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { showDiag = true }) {
+                        Text(
+                            loc("Teşhis", "Diagnostics"),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
                 if (sessionDetected) {
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -589,6 +617,47 @@ fun WebLoginScreen(
                 )
             }
         }
+    }
+
+    if (showDiag) {
+        val diagText = buildString {
+            appendLine("WebView: " + (webViewVersion ?: "bilinmiyor"))
+            appendLine("UA0: " + (uaList.firstOrNull() ?: "-"))
+            appendLine("uaIndex: " + uaIndex + " software: " + softwareTried)
+            appendLine("loading: " + loading + " error: " + (webError ?: "-"))
+            appendLine("status: " + pageStatus)
+            appendLine("--- olaylar ---")
+            diagEvents.forEach { appendLine(it) }
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDiag = false },
+            title = { Text(loc("Giriş tanılaması", "Login diagnostics")) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                ) {
+                    Text(diagText, style = MaterialTheme.typography.labelSmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            com.makay.save.util.SupportBundle.shareIntent(
+                                context,
+                                com.makay.save.util.SupportBundle.build(context, diagText)
+                            )
+                        )
+                    }
+                }) { Text(loc("Paylaş", "Share")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiag = false }) { Text(tr("Kapat")) }
+            }
+        )
     }
 }
 
