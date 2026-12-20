@@ -4,14 +4,33 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.makay.save.BuildConfig
+import com.makay.save.data.model.DownloadRecord
+import com.makay.save.net.Http
+import com.makay.save.net.SessionAuthPolicy
 
 /**
- * Kullanıcının "Hata raporu paylaş" eylemi için tanılama paketi üretir.
- * İçerik: uygulama sürümü, cihaz/Android bilgisi, ayar özeti, son günlük kayıtları.
- * Gizlilik: çerez değerleri, kullanıcı adı/şifre ve dosya içerikleri rapora KONULMAZ;
- * yalnızca URL'lerin host kısmı ve günlük satırları yer alır (URL'ler kısaltılır).
+ * Kullanıcının "Teşhis → Paylaş" eylemi için tanılama paketi üretir.
+ * İçerik: uygulama sürümü, cihaz/Android bilgisi, oturum durumu (yalnızca var/yok),
+ * son çözümleme özeti, indirme sayaçları ve son günlük kayıtları.
+ * Gizlilik: çerez DEĞERLERİ, kullanıcı adı/şifre ve dosya içerikleri rapora KONULMAZ;
+ * URL'ler host'a kısaltılır, token benzeri değerler maskelenir.
  */
 object SupportBundle {
+
+    /** Son bağlantı çözümlemesinin kısa özeti (hata ayıklama için). */
+    data class ResolveInfo(
+        val platformId: String,
+        val kind: String,
+        val itemCount: Int,
+        val problemCode: String?,
+        val errorMessage: String?,
+        val requiresLogin: Boolean,
+        val sessionLinked: Boolean,
+        val timestamp: Long = System.currentTimeMillis()
+    )
+
+    @Volatile
+    var lastResolve: ResolveInfo? = null
 
     fun build(context: Context, extra: String = ""): String {
         val sb = StringBuilder()
@@ -19,8 +38,36 @@ object SupportBundle {
         sb.appendLine("Sürüm: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         sb.appendLine("Cihaz: ${Build.MANUFACTURER} ${Build.MODEL}")
         sb.appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+        sb.appendLine("WebView: ${WebViewInfo.currentVersionName() ?: "bilinmiyor"}")
         sb.appendLine("Zaman: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}")
         sb.appendLine()
+
+        val app = context.applicationContext as? com.makay.save.MakaySaveApplication
+        if (app != null) {
+            sb.appendLine("--- Oturum durumu (değerler gizli) ---")
+            listOf("instagram", "tiktok", "facebook", "twitter", "youtube", "pinterest", "reddit", "linkedin", "snapchat", "threads")
+                .forEach { p ->
+                    sb.appendLine("$p: bağlı=${app.sessionStore.hasSession(p)}")
+                }
+            sb.appendLine("Şifreli depo: ${app.sessionStore.isEncryptionAvailable}")
+            sb.appendLine("Instagram UA: ${Http.instagramUserAgent?.take(80) ?: "-"}")
+            val recs = app.downloadsRepo.records.value
+            sb.appendLine(
+                "İndirmeler: toplam=${recs.size} tamam=${recs.count { it.status == DownloadRecord.STATUS_DONE }} " +
+                    "başarısız=${recs.count { it.status == DownloadRecord.STATUS_FAILED }} " +
+                    "kuyrukta=${recs.count { it.status == DownloadRecord.STATUS_QUEUED || it.status == DownloadRecord.STATUS_RUNNING }}"
+            )
+            sb.appendLine()
+        }
+
+        lastResolve?.let { r ->
+            sb.appendLine("--- Son çözümleme ---")
+            sb.appendLine("platform=${r.platformId} tür=${r.kind} medya=${r.itemCount} teşhis=${r.problemCode ?: "-"} " +
+                "requiresLogin=${r.requiresLogin} oturumBağlı=${r.sessionLinked}")
+            sb.appendLine("hata=${redact(r.errorMessage ?: "-")}")
+            sb.appendLine()
+        }
+
         if (extra.isNotBlank()) {
             sb.appendLine("--- Ek bilgi ---")
             sb.appendLine(extra)
@@ -29,7 +76,7 @@ object SupportBundle {
         sb.appendLine("--- Son günlük kayıtları ---")
         val logs = SoftErrorLogger.snapshot()
         if (logs.isEmpty()) sb.appendLine("(kayıt yok)")
-        else logs.forEach { sb.appendLine(redact(it)) }
+        else logs.takeLast(120).forEach { sb.appendLine(redact(it)) }
         return sb.toString()
     }
 

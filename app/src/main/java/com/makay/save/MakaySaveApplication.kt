@@ -56,6 +56,8 @@ class MakaySaveApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Kalıcı tanılama günlüğü + çökme yakalayıcı (Hata raporu için)
+        runCatching { com.makay.save.util.SoftErrorLogger.init(this) }
         // Kayıtlı dil seçimini yükle (soğuk açılışta seçim kaybolmasın)
         runCatching { com.makay.save.util.Lang.init(this) }
         settings = AppSettingsStore.get(this)
@@ -65,8 +67,15 @@ class MakaySaveApplication : Application() {
         // Oturum çerezlerini yükle ve OkHttp istemcisini kur
         sessionStore = SessionStore.get(this)
         sessionStore.init()
-        // Girişte kullanılan UA saklandıysa oturumlu İsteklerde aynı UA kullanılır
-        Http.instagramUserAgent = sessionStore.meta("instagram", "ua").takeIf { it.isNotBlank() }
+        // Girişte kullanılan UA saklandıysa oturumlu isteklerde aynı UA kullanılır.
+        // Eski sürümlerde giriş yapıldıysa meta boştur: cihazın WebView varsayılan UA'sına düş
+        // (sabit masaüstü UA'sı oturumla uyuşmadığı için API istekleri reddediliyordu).
+        val savedIgUa = sessionStore.meta("instagram", "ua").takeIf { it.isNotBlank() }
+        val fallbackIgUa = runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }.getOrNull()
+        Http.instagramUserAgent = savedIgUa ?: fallbackIgUa
+        if (savedIgUa == null && fallbackIgUa != null && sessionStore.hasSession("instagram")) {
+            runCatching { sessionStore.putMeta("instagram", "ua", fallbackIgUa) }
+        }
         registerSessionHosts(sessionStore)
         Http.authedClient = Http.client.newBuilder()
             .cookieJar(sessionStore.cookieJar())

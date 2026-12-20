@@ -208,6 +208,18 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 else -> result.errorMessage ?: tr("Medya bulunamadı")
             }
+            // Teşhis raporu için son çözümleme özeti
+            runCatching {
+                com.makay.save.util.SupportBundle.lastResolve = com.makay.save.util.SupportBundle.ResolveInfo(
+                    platformId = link.platform.id,
+                    kind = link.kind.name,
+                    itemCount = result.items.size,
+                    problemCode = result.problemCode,
+                    errorMessage = result.errorMessage,
+                    requiresLogin = result.requiresLogin,
+                    sessionLinked = sessionLinked
+                )
+            }
             _resolve.update {
                 it.copy(
                     analyzing = false,

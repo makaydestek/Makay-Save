@@ -47,6 +47,7 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
     var confirmClearSessions by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var folderDialog by remember { mutableStateOf(false) }
+    var showDiagDialog by remember { mutableStateOf(false) }
 
     // Güncelleme yöneticisi (MakayCleaner ile aynı GitHub Releases akışı)
     val context = LocalContext.current
@@ -361,19 +362,13 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
         item {
             RoundedCard(
                 contentPadding = PaddingValues(14.dp),
-                onClick = {
-                    val report = com.makay.save.util.SupportBundle.build(
-                        context,
-                        "İndirme kaydı: ${vm.downloads.value.size} · Bağlı oturum: ${vm.sessions.value.count { it.value }}"
-                    )
-                    runCatching { context.startActivity(com.makay.save.util.SupportBundle.shareIntent(context, report)) }
-                }
+                onClick = { showDiagDialog = true }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(loc("Hata raporunu paylaş", "Share error report"), fontWeight = FontWeight.SemiBold)
+                        Text(loc("Teşhis ve hata raporu", "Diagnostics & error report"), fontWeight = FontWeight.SemiBold)
                         Text(
-                            loc("Son tanılama günlüklerini paylaş (çerezler ve kişisel veriler hariç)", "Share recent diagnostic logs (cookies and personal data excluded)"),
+                            loc("Oturum, son çözümleme ve günlükleri görüntüle / paylaş (çerezler ve kişisel veriler hariç)", "View / share sessions, last resolve and logs (cookies and personal data excluded)"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -406,6 +401,10 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
         }
 
         item { Spacer(Modifier.height(76.dp)) }
+    }
+
+    if (showDiagDialog) {
+        DiagnosticsDialog(onDismiss = { showDiagDialog = false })
     }
 
     if (folderDialog) {

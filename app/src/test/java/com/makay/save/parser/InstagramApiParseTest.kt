@@ -88,6 +88,31 @@ class InstagramApiParseTest {
     }
 
     @Test
+    fun htmlParserScansAllJsonBlocksForCarousel() {
+        // Post verisi sayfadaki ikinci script bloğunda (xdt_shortcode_media + sidecar) — ilk blok
+        // alakasız yapılandırma JSON'u. Parser tüm blokları taramalı.
+        val html = """
+        <html><body>
+        <script>var config = {"viewer":null,"platform":"web"};</script>
+        <script>window.__additionalDataLoaded('/p/DhDhSKbDZNc/', {"xdt_shortcode_media":{
+          "shortcode":"DhDhSKbDZNc","owner":{"username":"nasa"},
+          "edge_sidecar_to_children":{"edges":[
+            {"node":{"display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/a1_n.jpg","is_video":false}},
+            {"node":{"display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/a2_n.jpg","is_video":false}},
+            {"node":{"display_url":"https://scontent.cdninstagram.com/v/t51.2885-15/a3_n.jpg","is_video":true,
+              "video_url":"https://scontent.cdninstagram.com/v/t50.2886-16/a3_n.mp4"}}
+          ]}
+        }});</script>
+        </body></html>
+        """.trimIndent()
+        val items = InstagramParser.parse(html, LinkUtils.parseLink("https://www.instagram.com/p/DhDhSKbDZNc/"), "best")
+        assertEquals(3, items.size)
+        assertTrue(items.any { it.url.contains("a1_n.jpg") })
+        assertTrue(items.any { it.url.contains("a2_n.jpg") })
+        assertTrue(items.any { it.url.contains("a3_n.mp4") })
+    }
+
+    @Test
     fun junkAssetsAreFilteredFromApiJson() {
         val json = """
         {"items":[{"image_versions2":{"candidates":[

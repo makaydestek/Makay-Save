@@ -71,6 +71,7 @@ fun LinkResultScreen(
     val state by vm.resolve.collectAsStateWithLifecycle()
     val result = state.result
     val context = LocalContext.current
+    var showDiagDialog by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         TopBarTitle(
@@ -81,6 +82,9 @@ fun LinkResultScreen(
                     IconButton(onClick = { onOpenWebBrowse(result.sourceUrl) }) {
                         Icon(AppIcons.Public, contentDescription = tr("Gizli tarayıcıda aç"))
                     }
+                }
+                IconButton(onClick = { showDiagDialog = true }) {
+                    Icon(AppIcons.Warning, contentDescription = loc("Teşhis", "Diagnostics"))
                 }
             }
         )
@@ -301,6 +305,10 @@ fun LinkResultScreen(
             AppNotice.show(message)
             vm.consumeInfoMessage()
         }
+    }
+
+    if (showDiagDialog) {
+        DiagnosticsDialog(onDismiss = { showDiagDialog = false })
     }
 }
 

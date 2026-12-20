@@ -1205,6 +1205,7 @@ private fun InstagramLoginForm(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var userTick by remember { mutableStateOf(0) }
+    var showDiagDialog by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     fun submit() {
@@ -1268,6 +1269,9 @@ private fun InstagramLoginForm(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            TextButton(onClick = { showDiagDialog = true }) {
+                Text(loc("Teşhis", "Diagnostics"), style = MaterialTheme.typography.labelMedium)
             }
         }
         Column(
@@ -1347,6 +1351,10 @@ private fun InstagramLoginForm(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    if (showDiagDialog) {
+        DiagnosticsDialog(onDismiss = { showDiagDialog = false })
     }
 }
 

@@ -122,7 +122,7 @@ class ScraperRepository {
             .apply {
                 if (isIg) {
                     header("X-IG-App-ID", "936619743392459")
-                    header("X-ASBD-ID", "198387")
+                    header("X-ASBD-ID", "129477")
                     header("X-IG-WWW-Claim", "0")
                     header("Sec-Fetch-Site", "same-origin")
                     header("Sec-Fetch-Mode", "navigate")
@@ -210,14 +210,20 @@ class ScraperRepository {
         val apiFirst = !shortcode.isNullOrBlank() && link.kind != LinkKind.PROFILE && hasInstagramSession()
         if (apiFirst) {
             val apiItems = resolveInstagramViaApi(link, quality, diag)
-            if (apiItems.isNotEmpty()) return resultOf(apiItems)
+            if (apiItems.isNotEmpty()) {
+                SoftErrorLogger.debug("Scraper", "IG çözümü: API → ${apiItems.size} medya")
+                return resultOf(apiItems)
+            }
         }
 
         val html = fetchHtml(link.url, mobile = false, platformId = "instagram")
         val htmlItems = html?.let { InstagramParser.parse(it, link, quality) }
             ?.filter { item -> !isJunkMediaUrl(item.url) }
             .orEmpty()
-        if (htmlItems.isNotEmpty()) return resultOf(htmlItems)
+        if (htmlItems.isNotEmpty()) {
+            SoftErrorLogger.debug("Scraper", "IG çözümü: HTML → ${htmlItems.size} medya (apiFirst=$apiFirst)")
+            return resultOf(htmlItems)
+        }
 
         if (!apiFirst) {
             val apiItems = resolveInstagramViaApi(link, quality, diag)
@@ -330,8 +336,9 @@ class ScraperRepository {
             .header("Accept", "*/*")
             .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
             .header("X-IG-App-ID", "936619743392459")
-            .header("X-ASBD-ID", "198387")
+            .header("X-ASBD-ID", "129477")
             .header("X-IG-WWW-Claim", "0")
+            .header("X-Instagram-AJAX", "1")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", referer)
             .header("Origin", "https://www.instagram.com")

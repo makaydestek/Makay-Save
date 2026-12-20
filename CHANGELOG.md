@@ -3,6 +3,33 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.30] - 2026-12-20
+
+### Düzeltilen
+- **Carousel'de halen 1 medya geliyordu — iki neden**:
+  - `InstagramParser.parse(html)` yalnızca **ilk JSON nesnesini** tarıyordu; gönderi verisi
+    sayfadaki başka bir script bloğunda olduğunda carousel kaçıp `og:image` tek görseli kalıyordu.
+    Artık **tüm JSON blokları** taranır ve `edge_sidecar_to_children.edges[].node` biçimi de
+    ayrıştırılır (foto + video slaytlar birlikte).
+  - Eski sürümde (v1.0.28 öncesi) giriş yapan kullanıcılarda oturum UA'sı kayıtlı değildi ve
+    API istekleri sabit masaüstü UA'sıyla gidip reddediliyordu. Artık kayıtlı UA yoksa cihazın
+    **WebView varsayılan UA'sına** düşülür ve bu UA saklanır. `X-ASBD-ID` güncel değere (129477)
+    çekildi, `X-Instagram-AJAX: 1` eklendi.
+  - Çözümleme kaynağı ve medya sayısı günlüğe yazılır (`IG çözümü: API → N medya` / `HTML → N medya`).
+- **"Teşhis → Paylaş" kaybolmuştu**: sade giriş formuna geçilince teşhis yalnızca WebView
+  girişinde kalmıştı. Artık:
+  - **Instagram giriş formunun** sağ üstünde **Teşhis** düğmesi,
+  - **Bağlantı Sonucu** ekranının üst çubuğunda **Teşhis** (uyarı) simgesi,
+  - **Ayarlar → Teşhis ve hata raporu** kartı (aç-kapat yerine görüntüle → Paylaş) bulunur.
+  - Rapor içeriği genişletildi: WebView sürümü, platform oturum durumları (yalnızca bağlı/ayrı),
+    Instagram UA'sı, indirme sayaçları, son çözümleme özeti (platform, tür, medya sayısı,
+    problem kodu, hata, oturum bağlı mı) ve günlükler.
+  - Tanılama günlüğü artık **kalıcı** (`makay_log.txt`): süreç ölse / uygulama çökse bile son
+    400 kayıt korunur; yakalanmamış çökmeler `CRASH` satırıyla rapora eklenir.
+
+### Testler
+- `htmlParserScansAllJsonBlocksForCarousel` eklendi — toplam **201 birim testi**.
+
 ## [1.0.29] - 2026-12-20
 
 ### Düzeltilen

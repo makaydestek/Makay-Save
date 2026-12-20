@@ -62,12 +62,24 @@ internal object InstagramParser {
     fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
         val items = mutableListOf<MediaItem>()
         val jsonObjects = JsonWalker.allJsonObjects(html)
-        val shared = jsonObjects.firstOrNull { it.has("shortcode_media") } ?: jsonObjects.firstOrNull { it.has("entry_data") } ?: jsonObjects.firstOrNull()
 
+        // TÜM JSON nesnelerini tara: gönderi verisi (shortcode_media / karusel / sidecar) sayfadaki
+        // herhangi bir script bloğunda olabilir. Yalnızca ilk nesneyi almak carousel'de diğer
+        // slaytların kaçmasına yol açıyordu.
         var rootUser: String? = null
-        if (shared != null) {
-            rootUser = JsonWalker.firstString(JsonWalker.findFirstObject(shared) { it.has("owner") && it.get("owner")?.isJsonObject == true }, listOf("username"))
-            extractFromJson(shared, link, quality, items)
+        jsonObjects.forEach { obj ->
+            if (rootUser == null) {
+                rootUser = JsonWalker.firstString(
+                    JsonWalker.findFirstObject(obj) { it.has("owner") && it.get("owner")?.isJsonObject == true }
+                        ?.get("owner")?.takeIf { it.isJsonObject }?.asJsonObject,
+                    listOf("username")
+                ) ?: JsonWalker.firstString(
+                    JsonWalker.findFirstObject(obj) { it.has("user") && it.get("user")?.isJsonObject == true }
+                        ?.get("user")?.takeIf { it.isJsonObject }?.asJsonObject,
+                    listOf("username")
+                )
+            }
+            extractFromJson(obj, link, quality, items)
         }
         val withUser = if (rootUser != null) items.map { it.copy(username = it.username ?: rootUser) } else items
         items.clear(); items.addAll(withUser)
@@ -95,6 +107,17 @@ internal object InstagramParser {
     }
 
     private fun extractFromJson(root: JsonObject, link: ParsedLink, quality: String, out: MutableList<MediaItem>) {
+        // 1) Eski GraphQL/web biçimi: edge_sidecar_to_children.edges[].node (tüm carousel slaytları)
+        val sidecarParents = JsonWalker.findAllObjects(root, limit = 20) { it.has("edge_sidecar_to_children") }
+        sidecarParents.forEach { parent ->
+            val children = JsonWalker.firstObject(parent, listOf("edge_sidecar_to_children"))
+            JsonWalker.arrayOf(children, "edges")?.forEachIndexed { idx, edge ->
+                val node = edge.takeIf { it.isJsonObject }?.asJsonObject
+                    ?.get("node")?.takeIf { it.isJsonObject }?.asJsonObject
+                if (node != null) extractMediaNode(node, link, quality, out, isChild = idx > 0)
+            }
+        }
+        // 2) API / polaris biçimi: carousel_media[] veya tek medya (image_versions2 / video_versions)
         val mediaObjs = JsonWalker.findAllObjects(root) { o ->
             o.has("video_url") || o.has("video_versions") || o.has("playable_url") ||
                 o.has("carousel_media") || o.has("image_versions2")
@@ -106,6 +129,8 @@ internal object InstagramParser {
                     if (child.isJsonObject) extractMediaNode(child.asJsonObject, link, quality, out, isChild = true)
                 }
             } else {
+                // Sidecar çocukları (display_url) zaten eklendiyse aynı node'u tekrar ekleme
+                if (o.has("display_url") && o.has("edge_sidecar_to_children")) return@forEach
                 extractMediaNode(o, link, quality, out, isChild = false)
             }
         }
