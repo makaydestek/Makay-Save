@@ -22,6 +22,33 @@ object LoginRecoveryPolicy {
             "return JSON.stringify({t:t.trim().length,i:i,r:r,rs:rs});" +
             "}catch(e){return JSON.stringify({t:-1,i:false,r:false,rs:''});}})()"
 
+    /**
+     * Sayfada DOM içeriği var ama ekranda görünmüyorsa (splash/siyah katman) içeriği ortaya
+     * çıkarır: `#splash-screen` katmanını kaldırır, gövdeyi görünür kılar. Instagram'ın
+     * siyah splash katmanı (`position:fixed;z-index:100;width:100%;height:100%`) React
+     * uygulaması temizleyemezse sayfayı örter.
+     */
+    const val REVEAL_JS: String =
+        "(function(){try{" +
+            "var s=document.getElementById('splash-screen');" +
+            "if(s&&s.parentNode){s.parentNode.removeChild(s);}" +
+            "var b=document.body;if(b){b.style.visibility='visible';b.style.opacity='1';}" +
+            "var h=document.documentElement;if(h){h.style.visibility='visible';h.style.opacity='1';}" +
+            "return '1';" +
+            "}catch(e){return '0';}})()"
+
+    /** Teşhis için sayfanın gerçek içeriğini (görünür metin, arka plan, splash) okur. */
+    const val DOM_INFO_JS: String =
+        "(function(){try{" +
+            "var b=document.body;" +
+            "var s=document.getElementById('splash-screen');" +
+            "var txt=b?(b.innerText||''):'';" +
+            "var bg='';try{bg=b?getComputedStyle(b).backgroundColor:'';}catch(e){}" +
+            "var inp=document.querySelector('input');" +
+            "var ph='';var ty='';if(inp){ph=inp.getAttribute('placeholder')||'';ty=inp.getAttribute('type')||'';}" +
+            "return JSON.stringify({txt:txt.replace(/\\s+/g,' ').slice(0,200),bg:bg,splash:!!s,ph:ph,ty:ty,href:location.href});" +
+            "}catch(e){return JSON.stringify({err:String(e)});}})()"
+
     /** İlk çizim kontrolüne kadar beklenecek süre (ms) — React uygulaması yüklensin. */
     const val FIRST_CHECK_DELAY_MS: Long = 6_000L
 

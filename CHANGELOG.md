@@ -3,6 +3,28 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.22] - 2026-12-20
+
+### Eklenen
+- **WebView'dan bağımsız yerel Instagram girişi** (`InstagramNativeLogin`): WebView'da Instagram
+  giriş sayfası çizilmediğinde (siyah ekran; DOM'da içerik olsa bile) giriş ekranındaki
+  **"Kullanıcı adı ve şifre ile giriş"** düğmesiyle uygulama kendi içinden
+  `accounts/login/ajax/` uç noktasına giriş yapar (diğer indirici uygulamaların kullandığı yol).
+  - Oturum çerezleri otomatik olarak SessionStore/Android Keystore'a yazılır.
+  - İki adımlı doğrulama (2FA) kodu ayrı adımda istenir; güvenlik doğrulaması (challenge)
+    gerekiyorsa bağlantı mesaj olarak gösterilir; hatalı şifre / istek sınırı Türkçe mesajlarla
+    bildirilir (`parseResponse` saf fonksiyonu ile test edilir).
+  - Şifre cihazda saklanmaz; yalnızca giriş isteği için kullanılır.
+- **WebView içerik ortaya çıkarma**: Sayfa DOM'unda içerik olduğu hâlde ekranda görünmüyorsa
+  `#splash-screen` katmanı kaldırılır ve gövde görünür kılınır (`LoginRecoveryPolicy.REVEAL_JS`).
+- **Teşhis paneli genişletildi**: Sayfa içeriği görünür olduğunda artık görünür metin özeti,
+  gövde arka plan rengi, splash katmanı ve giriş alanı placeholder/türü de teşhis raporuna yazılır
+  (`DOM_INFO_JS`) — siyah ekran sorununun kaynağı ekrandan görülebilir.
+
+### Testler
+- `InstagramNativeLoginTest` eklendi (başarı, 2FA, challenge, hatalı şifre, istek sınırı, bozuk
+  JSON) — toplam **191 birim testi**.
+
 ## [1.0.21] - 2026-12-20
 
 ### Düzeltilen

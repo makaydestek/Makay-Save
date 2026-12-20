@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.launch
 import com.makay.save.data.model.LinkKind
 import com.makay.save.data.model.SocialPlatform
 import com.makay.save.net.Http
@@ -82,6 +83,7 @@ fun WebLoginScreen(
 
     // Boş/siyah sayfa kurtarma: gerçek WebView sürümüne uygun UA denemesi + yazılımsal çizim + hata paneli
     val context = LocalContext.current
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
     val webViewVersion = remember { com.makay.save.util.WebViewInfo.currentVersionName() }
     val webViewOutdated = remember { LoginRecoveryPolicy.isOutdatedWebView(webViewVersion) }
     // WebView'ın kendi gerçek varsayılan UA'sı (motorla birebir tutarlı; sahte UA boş sayfa döndürebilir)
@@ -98,6 +100,13 @@ fun WebLoginScreen(
     var softwareTried by remember { mutableStateOf(false) }
     var webError by remember { mutableStateOf<String?>(null) }
     var showDiag by remember { mutableStateOf(false) }
+    var showNativeLogin by remember { mutableStateOf(false) }
+    var nativeUser by remember { mutableStateOf("") }
+    var nativePass by remember { mutableStateOf("") }
+    var nativeCode by remember { mutableStateOf("") }
+    var native2faId by remember { mutableStateOf<String?>(null) }
+    var nativeBusy by remember { mutableStateOf(false) }
+    var nativeError by remember { mutableStateOf<String?>(null) }
     var pageCheckToken by remember { mutableStateOf(0) }
     val pageLoadToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
     val pageStartedAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
@@ -155,6 +164,15 @@ fun WebLoginScreen(
                 if (!blank) {
                     webError = null
                     pageStatus = ""
+                    // DOM'da içerik var: splash katmanını kaldır, teşhis için sayfa içeriğini kaydet
+                    webView.evaluateJavascript(LoginRecoveryPolicy.REVEAL_JS) { }
+                    webView.evaluateJavascript(LoginRecoveryPolicy.DOM_INFO_JS) { infoRaw ->
+                        val info = decodeJsResult(infoRaw)
+                        if (info != null) {
+                            diag("dom bg=" + info.optString("bg") + " splash=" + info.optBoolean("splash") +
+                                " ph=" + info.optString("ph").take(24) + " txt=" + info.optString("txt").take(140))
+                        }
+                    }
                     return@evaluateJavascript
                 }
                 // Sayfa henüz yükleniyor olabilir: süre dolana kadar bekle
@@ -615,8 +633,117 @@ fun WebLoginScreen(
                     onClick = { onGuestBrowse(platform.webOrigin.ifEmpty { "https://www.instagram.com" }) },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (platform.id == "instagram") {
+                    Spacer(Modifier.height(6.dp))
+                    SecondaryButton(
+                        text = loc("Kullanıcı adı ve şifre ile giriş", "Sign in with username and password"),
+                        onClick = {
+                            nativeError = null
+                            nativeCode = ""
+                            native2faId = null
+                            showNativeLogin = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
+    }
+
+    if (showNativeLogin) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!nativeBusy) showNativeLogin = false },
+            title = { Text(loc("Instagram girişi", "Instagram sign in")) },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        loc("WebView sayfası açılmazsa buradan giriş yapabilirsiniz. Şifreniz cihazda saklanmaz.", "If the WebView page does not open, sign in here. Your password is not stored on this device."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (native2faId == null) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = nativeUser,
+                            onValueChange = { nativeUser = it },
+                            label = { Text(loc("Kullanıcı adı", "Username")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        androidx.compose.material3.OutlinedTextField(
+                            value = nativePass,
+                            onValueChange = { nativePass = it },
+                            label = { Text(tr("Şifre")) },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = nativeCode,
+                            onValueChange = { nativeCode = it },
+                            label = { Text(loc("Doğrulama kodu", "Verification code")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    nativeError?.let { err ->
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !nativeBusy && (if (native2faId == null) nativeUser.isNotBlank() && nativePass.isNotBlank() else nativeCode.isNotBlank()),
+                    onClick = {
+                        if (nativeBusy) return@TextButton
+                        nativeBusy = true
+                        nativeError = null
+                        uiScope.launch {
+                            val store = com.makay.save.MakaySaveApplication.instance.sessionStore
+                            val ua = runCatching { android.webkit.WebSettings.getDefaultUserAgent(context) }.getOrNull()
+                            val twoFa = native2faId
+                            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                if (twoFa == null) {
+                                    com.makay.save.net.InstagramNativeLogin.login(nativeUser, nativePass, store, ua)
+                                } else {
+                                    com.makay.save.net.InstagramNativeLogin.verifyTwoFactor(nativeUser, nativePass, nativeCode, twoFa, store, ua)
+                                }
+                            }
+                            when (result) {
+                                is com.makay.save.net.InstagramNativeLogin.Outcome.Success -> {
+                                    runCatching { store.persist(platformId) }
+                                    diag("nativelogin success user=" + result.username + " hasSession=" + store.hasSession(platformId))
+                                    nativeBusy = false
+                                    showNativeLogin = false
+                                    onLoggedIn(platformId, result.username, true)
+                                }
+                                is com.makay.save.net.InstagramNativeLogin.Outcome.TwoFactor -> {
+                                    native2faId = result.identifier
+                                    nativeBusy = false
+                                    nativeError = com.makay.save.util.Lang.t("İki adımlı doğrulama kodu gerekli", "Two-factor verification code required", context)
+                                }
+                                is com.makay.save.net.InstagramNativeLogin.Outcome.Challenge -> {
+                                    nativeBusy = false
+                                    diag("nativelogin challenge " + result.url.take(70))
+                                    nativeError = com.makay.save.util.Lang.t("Güvenlik doğrulaması gerekiyor. Tarayıcıda açın: ", "Security verification required. Open in browser: ", context) + result.url
+                                }
+                                is com.makay.save.net.InstagramNativeLogin.Outcome.Failure -> {
+                                    nativeBusy = false
+                                    nativeError = result.message
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (nativeBusy) loc("Giriş yapılıyor…", "Signing in…") else loc("Giriş yap", "Sign in"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNativeLogin = false }, enabled = !nativeBusy) {
+                    Text(tr("İptal"))
+                }
+            }
+        )
     }
 
     if (showDiag) {

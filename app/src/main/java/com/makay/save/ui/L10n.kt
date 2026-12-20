@@ -208,6 +208,7 @@ object L10n {
         "Kullanım koşulları" to "Terms of use",
         "Gizlilik" to "Privacy",
         "Açık kaynak ve lisanslar" to "Open source & licenses",
+        "Şifre" to "Password",
         "Oturum süresi dolmuş olabilir — yeniden giriş yapın" to "Session may have expired — sign in again",
         "Çözümleme son zamanlarda başarısız — platform değişmiş olabilir, güncelleme gerekebilir" to "Parsing failed recently — the platform may have changed, an update may be needed",
         "instagram.com/kullaniciadi veya tiktok.com/@kullanici" to "instagram.com/username or tiktok.com/@user",
