@@ -3,6 +3,29 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.17] - 2026-12-20
+
+### Düzeltilen
+- **Instagram giriş sayfası siyah/boş kalıyordu (hesap bağlanamıyordu)**: Bazı cihazlarda
+  Instagram'ın React tabanlı giriş sayfası WebView'da hiç çizilmiyor, tamamen siyah ekran
+  görünüyordu. Giriş ekranına kurtarma ve tanılama eklendi:
+  - Sayfa yüklendikten sonra gerçekten içerik çizilip çizilmediği JS ile ölçülür
+    (`LoginRecoveryPolicy`). Boş/siyah kaldıysa çerezler + önbellek temizlenip sıradaki
+    **User-Agent** ile otomatik yeniden denenir (mobil → masaüstü Chrome → reduced Android →
+    iOS Safari).
+  - Tüm denemeler başarısız olursa siyah ekran yerine açık hata kartı gösterilir: hata nedeni,
+    cihazdaki **Android System WebView sürümü**, eski sürüm uyarısı, "Tekrar dene",
+    "WebView'ı güncelle" (Play Store) ve "Tarayıcıda aç" düğmeleri.
+  - WebView hataları artık yakalanır ve gösterilir: ana çerçeve `onReceivedError`,
+    `onReceivedHttpError`, `onRenderProcessGone` (işlem çökmesi) ve JS konsol hataları
+    (`onConsoleMessage`) tanılama günlüğüne yazılır.
+  - WebView sürümü çok eskiyse (< 100) giriş ekranında önceden uyarı gösterilir.
+- Giriş ekranı "Tarayıcıda aç" seçeneği ve hata kartındaki metinler TR/EN çevrili.
+
+### Testler
+- `LoginRecoveryPolicyTest` eklendi (boş sayfa kararı, UA sırası, WebView yaş kontrolü) —
+  toplam 181 birim testi.
+
 ## [1.0.16] - 2026-12-19
 
 ### Eklenen

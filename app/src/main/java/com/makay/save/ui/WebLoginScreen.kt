@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,58 @@ fun WebLoginScreen(
     // JS köprüsünden gelen doğrulama sonucu (fetch async olduğu için çağrı geri çağrılır)
     val verifyCallback = remember { java.util.concurrent.atomic.AtomicReference<((Boolean, String?) -> Unit)?>(null) }
     val verifyToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+
+    // Boş/siyah sayfa kurtarma: UA denemesi + hata paneli
+    val context = LocalContext.current
+    val uaList = remember { LoginRecoveryPolicy.userAgents(Http.MOBILE_UA, Http.DESKTOP_UA) }
+    var uaIndex by remember { mutableStateOf(0) }
+    var webError by remember { mutableStateOf<String?>(null) }
+    var pageCheckToken by remember { mutableStateOf(0) }
+    val webViewVersion = remember { com.makay.save.util.WebViewInfo.currentVersionName() }
+    val webViewOutdated = remember { LoginRecoveryPolicy.isOutdatedWebView(webViewVersion) }
+
+    /**
+     * Sayfa yüklendikten sonra gerçekten içerik çizildi mi kontrol eder.
+     * Boş/siyah kaldıysa sıradaki User-Agent ile otomatik yeniden dener; tümü tükenirse
+     * kullanıcıya WebView sürümüyle birlikte açık hata ve seçenekler gösterir.
+     */
+    fun schedulePageCheck(webView: WebView) {
+        val token = ++pageCheckToken
+        webView.postDelayed({
+            if (webView !== webViewRef || token != pageCheckToken) return@postDelayed
+            webView.evaluateJavascript(LoginRecoveryPolicy.PAGE_CHECK_JS) { raw ->
+                if (webView !== webViewRef || token != pageCheckToken) return@evaluateJavascript
+                val d = decodeJsResult(raw)
+                val textLen = d?.optInt("t", -1) ?: -1
+                val hasInput = d?.optBoolean("i", false) ?: false
+                val hasRoot = d?.optBoolean("r", false) ?: false
+                val blank = LoginRecoveryPolicy.isBlankPage(textLen, hasInput, hasRoot)
+                if (blank) {
+                    val next = LoginRecoveryPolicy.nextUaIndex(uaIndex, uaList.size)
+                    if (next != null) {
+                        uaIndex = next
+                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası boş (UA=$uaIndex); sıradaki UA deneniyor: $next")
+                        // Bozuk/çakışan çerez veya önbellek sayfayı kilitleyebilir: temizleyip yeniden dene
+                        runCatching { CookieManager.getInstance().removeAllCookies(null) }
+                        runCatching { CookieManager.getInstance().flush() }
+                        runCatching { webView.clearCache(true) }
+                        webView.settings.userAgentString = uaList[next]
+                        loading = true
+                        webView.loadUrl(platform.loginUrl)
+                    } else {
+                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası tüm UA'larda boş (WebView $webViewVersion)")
+                        webError = com.makay.save.util.Lang.t(
+                            LoginRecoveryPolicy.blankFailureMessage(webViewVersion),
+                            LoginRecoveryPolicy.blankFailureMessage(webViewVersion, english = true),
+                            context
+                        )
+                    }
+                } else {
+                    webError = null
+                }
+            }
+        }, 3500)
+    }
 
     fun collectUsername(webView: WebView, callback: (String?) -> Unit) {
         val js = "(function(){try{" +
@@ -214,6 +268,43 @@ fun WebLoginScreen(
                                         sessionDetected = app.sessionStore.hasSession(platformId) ||
                                             com.makay.save.net.WebCookieBridge.hasWebSession(platform)
                                     }
+                                    // Sayfa siyah/boş kaldıysa sıradaki UA ile yeniden dene
+                                    schedulePageCheck(view)
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView,
+                                    request: WebResourceRequest,
+                                    error: android.webkit.WebResourceError
+                                ) {
+                                    if (request.isForMainFrame) {
+                                        loading = false
+                                        SoftErrorLogger.warn(
+                                            "WebLogin",
+                                            "WebView ana çerçeve hatası: ${error.errorCode} ${error.description}"
+                                        )
+                                        webError = com.makay.save.util.Lang.t("Giriş sayfası yüklenemedi: ${error.description}", "Login page failed to load: ${error.description}", context)
+                                    }
+                                }
+
+                                override fun onReceivedHttpError(
+                                    view: WebView,
+                                    request: WebResourceRequest,
+                                    errorResponse: WebResourceResponse
+                                ) {
+                                    if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                                        SoftErrorLogger.warn(
+                                            "WebLogin",
+                                            "WebView HTTP ${errorResponse.statusCode} ${request.url}"
+                                        )
+                                        webError = com.makay.save.util.Lang.t("Giriş sayfası sunucusu yanıt vermedi (HTTP ${errorResponse.statusCode})", "Login server did not respond (HTTP ${errorResponse.statusCode})", context)
+                                    }
+                                }
+
+                                override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+                                    SoftErrorLogger.warn("WebLogin", "WebView işlemi çöktü (didCrash=${detail?.didCrash()})")
+                                    webError = com.makay.save.util.Lang.t("Tarayıcı bileşeni çöktü. Tekrar deneyin.", "Browser component crashed. Try again.", context)
+                                    return true
                                 }
 
                                 override fun shouldInterceptRequest(
@@ -224,6 +315,13 @@ fun WebLoginScreen(
                             webChromeClient = object : android.webkit.WebChromeClient() {
                                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                     progress = newProgress.coerceIn(0, 100)
+                                }
+
+                                override fun onConsoleMessage(msg: android.webkit.ConsoleMessage?): Boolean {
+                                    if (msg != null && msg.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                        SoftErrorLogger.warn("WebLogin", "JS konsol hatası: ${msg.message()?.take(160)}")
+                                    }
+                                    return true
                                 }
                             }
                             loadUrl(platform.loginUrl)
@@ -236,6 +334,78 @@ fun WebLoginScreen(
                 if (loading) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp))
                 }
+                if (webError != null) {
+                    RoundedCard(
+                        modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                loc("Giriş sayfası açılamadı", "Login page could not be opened"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                webError!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (webViewOutdated) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    loc("Android System WebView sürümünüz çok eski. Play Store'dan \"Android System WebView\" ve \"Chrome\" uygulamalarını güncelleyin; giriş sayfası açılacaktır.", "Your Android System WebView is very old. Update \"Android System WebView\" and \"Chrome\" from Play Store; the login page will open."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                SecondaryButton(
+                                    text = loc("WebView'ı güncelle", "Update WebView"),
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse("market://details?id=com.google.android.webview")
+                                                )
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            PrimaryButton(
+                                text = tr("Tekrar dene"),
+                                onClick = {
+                                    uaIndex = 0
+                                    webError = null
+                                    loading = true
+                                    val wv = webViewRef
+                                    if (wv != null) {
+                                        wv.settings.userAgentString = uaList[0]
+                                        wv.loadUrl(platform.loginUrl)
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            SecondaryButton(
+                                text = loc("Tarayıcıda aç", "Open in browser"),
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(platform.loginUrl)
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
             }
 
             Column(
@@ -244,8 +414,16 @@ fun WebLoginScreen(
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
+                if (webViewOutdated && webError == null) {
+                    Text(
+                        loc("Android System WebView sürümünüz çok eski. Giriş sayfası açılmazsa Play Store'dan güncelleyin.", "Your Android System WebView is very old. If the login page does not open, update it from Play Store."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(
-                    tr("Giriş sonrası “Hazırım”a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur."),
+                    tr("Giriş sonrası “Hazırım”a dokunun. �?ifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
