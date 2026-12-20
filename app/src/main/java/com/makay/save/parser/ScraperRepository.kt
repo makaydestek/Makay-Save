@@ -218,26 +218,42 @@ class ScraperRepository {
      * WebView'ın sayfa çizemediği cihazlarda da oturumlu indirme sağlar.
      */
     private fun resolveInstagramViaApi(link: ParsedLink, quality: String): List<MediaItem> {
-        if (!hasInstagramSession()) return emptyList()
+        if (!hasInstagramSession()) {
+            SoftErrorLogger.debug("Scraper", "IG API: oturum çerezi (sessionid) yok, atlanıyor")
+            return emptyList()
+        }
+        val pk = link.shortcode?.let { mediaIdFromShortcode(it) }
+        SoftErrorLogger.debug("Scraper", "IG API: shortcode=${link.shortcode} pk=$pk")
         val urls = mutableListOf<String>()
-        val shortcode = link.shortcode
-        if (!shortcode.isNullOrBlank()) {
-            mediaIdFromShortcode(shortcode)?.let { pk ->
-                urls += "https://www.instagram.com/api/v1/media/$pk/info/"
-                urls += "https://i.instagram.com/api/v1/media/$pk/info/"
-            }
-            urls += "https://www.instagram.com/p/$shortcode/?__a=1&__d=dis"
+        if (pk != null) {
+            // Önce mobil API (i.instagram.com), sonra web API'si, en sonda web JSON kısayolu
+            urls += "https://i.instagram.com/api/v1/media/$pk/info/"
+            urls += "https://www.instagram.com/api/v1/media/$pk/info/"
+        }
+        if (!link.shortcode.isNullOrBlank()) {
+            urls += "https://www.instagram.com/p/${link.shortcode}/?__a=1&__d=dis"
         }
         urls += link.url
         for (apiUrl in urls.distinct()) {
-            val body = fetchAuthedInstagram(apiUrl) ?: continue
-            if (body.length < 20) continue
-            val parsed = runCatching { InstagramParser.parseJson(body, link, quality) }.getOrNull().orEmpty()
-            if (parsed.isNotEmpty()) {
-                SoftErrorLogger.debug("Scraper", "Instagram API çözümü: ${parsed.size} medya (${apiUrl.take(70)})")
-                return parsed
+            val (code, body) = fetchAuthedInstagram(apiUrl)
+            val clean = body?.trimStart() ?: ""
+            val looksJson = clean.startsWith("{") || clean.startsWith("[")
+            SoftErrorLogger.debug(
+                "Scraper",
+                "IG API yanıtı: HTTP $code len=${clean.length} json=$looksJson ${apiUrl.substringAfter("://").take(60)}"
+            )
+            if (code in 200..299 && looksJson && clean.length > 20) {
+                val parsed = runCatching { InstagramParser.parseJson(clean, link, quality) }.getOrNull().orEmpty()
+                if (parsed.isNotEmpty()) {
+                    SoftErrorLogger.debug("Scraper", "IG API çözümü: ${parsed.size} medya")
+                    return parsed
+                }
+            } else if (clean.isNotEmpty() && !looksJson) {
+                // HTML giriş sayfası/gövde döndü: neden görünür olsun (kısa özet)
+                SoftErrorLogger.debug("Scraper", "IG API HTML: ${clean.replace(Regex("\\s+"), " ").take(80)}")
             }
         }
+        SoftErrorLogger.warn("Scraper", "IG API: medya çözülemedi (tüm uç noktalar denendi)")
         return emptyList()
     }
 
@@ -247,20 +263,44 @@ class ScraperRepository {
         client.cookieJar.loadForRequest(url).any { it.name == "sessionid" && it.value.isNotBlank() }
     }.getOrDefault(false)
 
-    private fun fetchAuthedInstagram(url: String): String? = runCatching {
+    /** Kavanozdaki Instagram çerezlerini `ad=değer` başlığına çevirir. */
+    private fun instagramCookieHeader(url: String): String = runCatching {
+        val httpUrl = url.toHttpUrl()
+        Http.authedClient.cookieJar.loadForRequest(httpUrl)
+            .joinToString("; ") { it.name + "=" + it.value }
+    }.getOrDefault("")
+
+    private fun fetchAuthedInstagram(url: String): Pair<Int, String?> = runCatching {
+        val cookieHeader = instagramCookieHeader(url)
+        val csrf = Http.authedClient.cookieJar.loadForRequest("https://www.instagram.com/".toHttpUrl())
+            .firstOrNull { it.name == "csrftoken" }?.value.orEmpty()
+        val mid = Http.authedClient.cookieJar.loadForRequest("https://www.instagram.com/".toHttpUrl())
+            .firstOrNull { it.name == "mid" }?.value.orEmpty()
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", Http.MOBILE_UA)
             .header("Accept", "*/*")
+            .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
             .header("X-IG-App-ID", "936619743392459")
             .header("X-ASBD-ID", "198387")
+            .header("X-IG-WWW-Claim", "0")
+            .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", "https://www.instagram.com/")
+            .apply {
+                if (cookieHeader.isNotBlank()) header("Cookie", cookieHeader)
+                if (csrf.isNotBlank()) header("X-CSRFToken", csrf)
+                if (mid.isNotBlank()) header("X-Mid", mid)
+            }
             .build()
         Http.authedClient.newCall(request).execute().use { resp ->
             lastHttpCode = resp.code
-            if (resp.isSuccessful) resp.body?.string() else null
+            val text = runCatching { resp.body?.string() }.getOrNull()
+            resp.code to text
         }
-    }.getOrNull()
+    }.getOrElse { e ->
+        SoftErrorLogger.warn("Scraper", "IG API istek hatası", e)
+        (-1) to null
+    }
 
     // ---------------------------------------------------------------------
     // TikTok

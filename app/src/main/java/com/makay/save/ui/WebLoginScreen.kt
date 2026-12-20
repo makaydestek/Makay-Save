@@ -111,6 +111,7 @@ fun WebLoginScreen(
     val pageLoadToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
     val pageStartedAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     var pageStatus by remember { mutableStateOf("") }
+    var showWebViewLogin by remember { mutableStateOf(platform.id != "instagram") }
 
     // İlk denemede gerçek WebView sürümüne uygun UA kullan (sunucu uyumlu JS paketi döndürsün)
     val initialUa = uaList.firstOrNull() ?: Http.MOBILE_UA
@@ -264,6 +265,18 @@ fun WebLoginScreen(
             val cb = verifyCallback.getAndSet(null)
             if (cb != null && verifyToken.get() == token) cb(false, null)
         }, 4000)
+    }
+
+    if (platform.id == "instagram" && !showWebViewLogin) {
+        InstagramLoginForm(
+            platform = platform,
+            context = context,
+            onBack = onBack,
+            onShowWebView = { showWebViewLogin = true },
+            onGuestBrowse = { onGuestBrowse(platform.webOrigin.ifEmpty { "https://www.instagram.com" }) },
+            onLoggedIn = { username, verified -> onLoggedIn(platformId, username, verified) }
+        )
+        return
     }
 
     BackHandler(enabled = webViewRef?.canGoBack() == true) {
@@ -1109,10 +1122,12 @@ private fun AutofillField(
     hint: String,
     autofillHints: Array<String>,
     password: Boolean = false,
-    number: Boolean = false
+    number: Boolean = false,
+    autofillTick: Int = 0
 ) {
     val context = LocalContext.current
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    var lastTick by remember { mutableStateOf(autofillTick) }
     AndroidView(
         factory = { ctx ->
             android.widget.EditText(ctx).apply {
@@ -1144,9 +1159,182 @@ private fun AutofillField(
                 edit.setSelection(value.length)
             }
             edit.hint = hint
+            if (autofillTick != lastTick) {
+                lastTick = autofillTick
+                runCatching {
+                    edit.requestFocus()
+                    val am = edit.context.getSystemService(android.view.autofill.AutofillManager::class.java)
+                    am?.requestAutofill(edit)
+                }
+            }
         },
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
     )
+}
+
+/**
+ * Instagram için sade, kullanıcı odaklı yerel giriş ekranı.
+ * WebView'ın Instagram giriş sayfasını çizemediği cihazlarda (siyah ekran) doğrudan çalışır;
+ * alanlar Google Şifreler / sistem autofill'e uygundur, tek dokunuşla öneri çağrılabilir.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun InstagramLoginForm(
+    platform: SocialPlatform,
+    context: android.content.Context,
+    onBack: () -> Unit,
+    onShowWebView: () -> Unit,
+    onGuestBrowse: () -> Unit,
+    onLoggedIn: (username: String?, verified: Boolean) -> Unit
+) {
+    val prefs = remember { context.getSharedPreferences("ui_state", android.content.Context.MODE_PRIVATE) }
+    var username by remember { mutableStateOf(prefs.getString("last_login_username", "").orEmpty()) }
+    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var twoFaId by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var userTick by remember { mutableStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    fun submit() {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            val store = com.makay.save.MakaySaveApplication.instance.sessionStore
+            val ua = runCatching { android.webkit.WebSettings.getDefaultUserAgent(context) }.getOrNull()
+            val id = twoFaId
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (id == null) {
+                    com.makay.save.net.InstagramNativeLogin.login(username, password, store, ua)
+                } else {
+                    com.makay.save.net.InstagramNativeLogin.verifyTwoFactor(username, password, code, id, store, ua)
+                }
+            }
+            when (result) {
+                is com.makay.save.net.InstagramNativeLogin.Outcome.Success -> {
+                    runCatching { prefs.edit().putString("last_login_username", result.username).apply() }
+                    busy = false
+                    onLoggedIn(result.username, true)
+                }
+                is com.makay.save.net.InstagramNativeLogin.Outcome.TwoFactor -> {
+                    twoFaId = result.identifier
+                    busy = false
+                    error = com.makay.save.util.Lang.t("İki adımlı doğrulama kodu gerekli", "Two-factor verification code required", context)
+                }
+                is com.makay.save.net.InstagramNativeLogin.Outcome.Challenge -> {
+                    busy = false
+                    error = com.makay.save.util.Lang.t("Güvenlik doğrulaması gerekiyor. Tarayıcıda açın: ", "Security verification required. Open in browser: ", context) + result.url
+                }
+                is com.makay.save.net.InstagramNativeLogin.Outcome.Failure -> {
+                    busy = false
+                    error = result.message
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(AppIcons.ArrowBack, contentDescription = loc("Geri", "Back"))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    platform.emoji + " " + platform.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    loc("Kendi hesabınızla giriş yapın", "Sign in with your own account"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                loc("Instagram hesabınızla giriş yapın", "Sign in with your Instagram account"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (twoFaId == null) {
+                AutofillField(
+                    value = username,
+                    onValueChange = { username = it },
+                    hint = loc("Kullanıcı adı", "Username"),
+                    autofillHints = arrayOf(
+                        android.view.View.AUTOFILL_HINT_USERNAME,
+                        android.view.View.AUTOFILL_HINT_EMAIL_ADDRESS
+                    ),
+                    autofillTick = userTick
+                )
+                AutofillField(
+                    value = password,
+                    onValueChange = { password = it },
+                    hint = tr("Şifre"),
+                    password = true,
+                    autofillHints = arrayOf(android.view.View.AUTOFILL_HINT_PASSWORD)
+                )
+                SecondaryButton(
+                    text = loc("Google Şifreler'den doldur", "Fill from Google Password Manager"),
+                    icon = AppIcons.Lock,
+                    onClick = { userTick++ },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                AutofillField(
+                    value = code,
+                    onValueChange = { code = it },
+                    hint = loc("Doğrulama kodu", "Verification code"),
+                    number = true,
+                    autofillHints = arrayOf("smsOTPCode", "one-time-code")
+                )
+            }
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.height(2.dp))
+            PrimaryButton(
+                text = if (busy) loc("Giriş yapılıyor…", "Signing in…") else loc("Giriş yap", "Sign in"),
+                loading = busy,
+                enabled = if (twoFaId == null) username.isNotBlank() && password.isNotBlank() else code.isNotBlank(),
+                onClick = { submit() }
+            )
+            Text(
+                loc("Şifreniz cihazda saklanmaz; oturum çerezleri Android Keystore ile şifreli tutulur.", "Your password is not stored; session cookies are kept encrypted with Android Keystore."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(
+                text = loc("WebView ile giriş dene", "Try login with WebView"),
+                icon = AppIcons.Public,
+                onClick = onShowWebView,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SecondaryButton(
+                text = loc("Giriş gerektirmeyen bağlantıyı gizli tarayıcıda aç", "Open a public link in the private browser"),
+                onClick = onGuestBrowse,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }

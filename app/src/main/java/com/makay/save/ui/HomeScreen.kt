@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -64,7 +63,6 @@ fun HomeScreen(
     val detected = remember(state.inputUrl) {
         LinkUtils.extractFirstUrl(state.inputUrl)?.let { LinkUtils.parseLink(it) }
     }
-    var clipSuggested by remember { mutableStateOf<String?>(null) }
 
     // Pano otomatik algılama: uygulama öne geldiğinde bağlantıyı otomatik yapıştırır ve çözer
     // (kullanıcı linki kopyalayıp uygulamayı açtığında ek adım gerekmesin).
@@ -102,13 +100,22 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            GradientBanner(
-                title = "MakaySave",
-                subtitle = tr("Instagram ve diğer sosyal medya uygulamalarından fotoğraf ve video kaydedin")
-            )
+            Column {
+                Text(
+                    "MakaySave",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    tr("Bir bağlantı yapıştırın, fotoğraf ve videoyu tek dokunuşla kaydedin"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         item {
@@ -143,20 +150,17 @@ fun HomeScreen(
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
-                        maxLines = 4
+                        maxLines = 3
                     )
-                    if (detected != null) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PlatformBadge(detected.platform.emoji, detected.platform.displayName, detected.platform.accentColor)
-                            Text(
-                                detected.kind.label + (detected.username?.let { " · @$it" } ?: ""),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                     Spacer(Modifier.height(10.dp))
+                    PrimaryButton(
+                        text = if (state.analyzing) tr("Medya aranıyor…") else tr("Bağlantıyı çöz"),
+                        icon = if (!state.analyzing) AppIcons.Search else null,
+                        loading = state.analyzing,
+                        enabled = state.inputUrl.isNotBlank(),
+                        onClick = { onAnalyze(state.inputUrl) }
+                    )
+                    Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(
                             text = tr("Yapıştır"),
@@ -168,28 +172,13 @@ fun HomeScreen(
                             },
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                    val suggestion = clipSuggested
-                    if (suggestion != null && suggestion != state.inputUrl) {
-                        Spacer(Modifier.height(6.dp))
-                        val sl = LinkUtils.parseLink(suggestion)
-                        SurfaceSuggestionRow(
-                            text = loc("Panoda ${sl.platform.displayName} bağlantısı var: ${sl.kind.label}", "Clipboard has a ${sl.platform.displayName} link: ${sl.kind.label}"),
-                            action = tr("Yapıştır"),
-                            onClick = {
-                                vm.pasteFromClipboard(suggestion)
-                                clipSuggested = null
-                            }
+                        SecondaryButton(
+                            text = tr("Hesaplar"),
+                            icon = AppIcons.Public,
+                            onClick = onOpenAccounts,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    PrimaryButton(
-                        text = if (state.analyzing) tr("Medya aranıyor…") else tr("Bağlantıyı çöz"),
-                        icon = if (!state.analyzing) AppIcons.Search else null,
-                        loading = state.analyzing,
-                        enabled = state.inputUrl.isNotBlank(),
-                        onClick = { onAnalyze(state.inputUrl) }
-                    )
                     if (state.error != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -198,64 +187,32 @@ fun HomeScreen(
             }
         }
 
-        item {
-            SectionHeader(loc("Desteklenen platformlar", "Supported platforms"), tr("Kendi hesabınla bağlan, tek dokunuşla kaydet"))
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(SocialPlatform.loginPlatforms) { platform ->
-                    PlatformQuickCard(
-                        platform = platform,
-                        connected = sessions[platform.id] == true,
-                        onClick = {
-                            if (sessions[platform.id] == true) onQuickPlatform(platform) else onOpenAccounts()
-                        }
-                    )
-                }
-            }
-        }
-
         if (history.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeader(tr("Son bağlantılar"), tr("Tekrar çözmek için dokun"), modifier = Modifier.weight(1f))
+                    Text(
+                        tr("Son bağlantılar"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
                     SecondaryButton(text = tr("Tümü"), icon = AppIcons.History, onClick = onOpenHistory)
                 }
             }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    history.take(4).forEach { record ->
-                        RecentLinkRow(
-                            emoji = SocialPlatform.fromId(record.platformId).emoji,
-                            platformName = SocialPlatform.fromId(record.platformId).displayName,
-                            title = record.title ?: record.url,
-                            subtitle = loc("${record.kind.lowercase()} · ${record.mediaCount} medya · ${FormatUtils.relativeTime(record.timestamp)}", "${record.kind.lowercase()} · ${record.mediaCount} media · ${FormatUtils.relativeTime(record.timestamp)}"),
-                            onClick = {
-                                vm.pasteFromClipboard(record.url)
-                                onAnalyze(record.url)
-                            }
-                        )
+            items(history.take(5)) { record ->
+                RecentLinkRow(
+                    emoji = SocialPlatform.fromId(record.platformId).emoji,
+                    platformName = SocialPlatform.fromId(record.platformId).displayName,
+                    title = record.title ?: record.url,
+                    subtitle = loc("${record.kind.lowercase()} · ${record.mediaCount} medya · ${FormatUtils.relativeTime(record.timestamp)}", "${record.kind.lowercase()} · ${record.mediaCount} media · ${FormatUtils.relativeTime(record.timestamp)}"),
+                    onClick = {
+                        vm.pasteFromClipboard(record.url)
+                        onAnalyze(record.url)
                     }
-                }
+                )
             }
         }
 
-        item {
-            RoundedCard(onClick = onOpenAccounts) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🔐", style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Hesap bağla (giriş gerektiren içerikler)"), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            tr("Instagram, TikTok, Facebook, X, YouTube ve daha fazlası — girişi gizli tarayıcıda yap, cihazda güvenle sakla."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Text("→", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
         item { Spacer(Modifier.height(72.dp)) }
     }
 
@@ -286,45 +243,6 @@ private fun SurfaceSuggestionRow(text: String, action: String, onClick: () -> Un
             modifier = Modifier
                 .clickable(onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 2.dp)
-        )
-    }
-}
-
-@Composable
-private fun PlatformQuickCard(platform: SocialPlatform, connected: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(104.dp)
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
-            .border(
-                width = 1.dp,
-                color = if (connected) Color(platform.accentColor).copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(Color(platform.accentColor).copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(platform.emoji, style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            platform.displayName,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            if (connected) tr("Bağlı ✓") else tr("Bağlan"),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

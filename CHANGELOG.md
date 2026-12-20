@@ -3,6 +3,32 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.27] - 2026-12-20
+
+### Düzeltilen
+- **Oturum bağlıyken bağlantı çözümleme/indirme halen çalışmıyordu**:
+  - Oturumlu Instagram API isteği güçlendirildi: kavanozdaki tüm çerezler açık `Cookie`
+    başlığıyla gönderilir, `X-CSRFToken` + `X-Mid` + `X-IG-WWW-Claim` eklenir; uç noktalar
+    sırası mobil API (`i.instagram.com/api/v1/media/{pk}/info/`) → web API → `?__a=1` olarak
+    değişti.
+  - Her API denemesi artık **Teşhis** raporuna yazılır (`IG API yanıtı: HTTP kod len=.. json=..`,
+    HTML döndüyse ilk 80 karakter, "oturum çerezi yok" / "medya çözülemedi" uyarıları).
+  - Oturum bağlıyken medya bulunamazsa siyah WebView otomatik açılmaz; Bağlantı Sonucu
+    ekranında açıklayıcı mesaj gösterilir (kullanıcı isterse "Gizli tarayıcıda aç" der).
+- **Google Şifreler / autofill**:
+  - Instagram giriş akışı için sade, tam ekran **yerel giriş formu** birincil yapıldı
+    (WebView siyah ekranına düşmeden): kullanıcı adı (son kullanıcı adı hatırlanır) + şifre +
+    2FA kodu alanları, autofill ipuçları (`AUTOFILL_HINT_USERNAME`/`EMAIL_ADDRESS`/`PASSWORD`).
+  - **"Google Şifreler'den doldur"** düğmesi eklendi: `AutofillManager.requestAutofill` ile
+    öneri ekranını doğrudan açar. *(Google Şifreler'in yalnızca Instagram kayıtlarını listelemesi
+    için instagram.com ile uygulama arasında Digital Asset Links gerekir; bu sunucu tarafı
+    doğrulama olmadan diğer uygulama kayıtları da listelenebilir.)*
+  - "WebView ile giriş dene" ikincil seçenek olarak korunur; "Giriş gerektirmeyen bağlantıyı
+    gizli tarayıcıda aç" seçeneği durur.
+- **Ana Sayfa sadeleştirildi**: büyük platform şeridi ve hesap tanıtım kartı kaldırıldı;
+  odak sırası: başlık → yapıştır/çöz kartı (Yapıştır + Hesaplar kısayolu) → son 5 bağlantı.
+  Uygulama artık doğrudan "bağlantı yapıştır → çöz → indir" akışına yönlendirir.
+
 ## [1.0.26] - 2026-12-20
 
 ### Düzeltilen

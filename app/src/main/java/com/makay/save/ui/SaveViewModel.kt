@@ -178,7 +178,12 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 )
             }
-            val needsWebLogin = result.items.isEmpty() && result.platform != SocialPlatform.GENERIC
+            // Oturum zaten bağlıysa gizli tarayıcıyı otomatik açma (bazı cihazlarda WebView
+            // sayfayı çizemez → siyah ekran). Bunun yerine sonucu/hata mesajını göster;
+            // kullanıcı isterse "Gizli tarayıcıda aç" düğmesiyle elle açabilir.
+            val sessionLinked = sessions.value[link.platform.id] == true
+            val needsWebLogin = result.items.isEmpty() &&
+                result.platform != SocialPlatform.GENERIC && !sessionLinked
             // Platform sağlığı: üst üste başarısız çözümlemeler geri bildirim için izlenir
             if (!link.platform.isGeneric) {
                 healthStore.record(link.platform.id, result.items.isNotEmpty())
@@ -189,13 +194,23 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
             else if (result.requiresLogin || result.problemCode in setOf("LOGIN_REQUIRED", "PRIVATE_ACCOUNT", "BOT_CHECK")) {
                 markSessionStale(link.platform.id)
             }
+            val emptyMessage = when {
+                result.items.isNotEmpty() -> null
+                needsWebLogin -> null
+                sessionLinked -> com.makay.save.util.Lang.t(
+                    "Bağlantıdan medya alınamadı. Instagram bağlantısının herkese açık olduğundan emin olun ya da Teşhis raporunu paylaşın.",
+                    "Could not get media from the link. Make sure the Instagram post is public or share the diagnostics report.",
+                    getApplication()
+                )
+                else -> result.errorMessage ?: tr("Medya bulunamadı")
+            }
             _resolve.update {
                 it.copy(
                     analyzing = false,
                     result = result,
                     selectedIds = result.items.map { item -> item.id }.toSet(),
                     webviewUrl = if (needsWebLogin) link.url else null,
-                    error = if (result.items.isEmpty() && !needsWebLogin) (result.errorMessage ?: tr("Medya bulunamadı")) else null
+                    error = emptyMessage
                 )
             }
             if (result.items.isNotEmpty()) {
