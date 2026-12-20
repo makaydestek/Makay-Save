@@ -76,19 +76,41 @@ fun WebLoginScreen(
     val verifyCallback = remember { java.util.concurrent.atomic.AtomicReference<((Boolean, String?) -> Unit)?>(null) }
     val verifyToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
 
-    // Boş/siyah sayfa kurtarma: UA denemesi + hata paneli
+    // Boş/siyah sayfa kurtarma: gerçek WebView sürümüne uygun UA denemesi + yazılımsal çizim + hata paneli
     val context = LocalContext.current
-    val uaList = remember { LoginRecoveryPolicy.userAgents(Http.MOBILE_UA, Http.DESKTOP_UA) }
-    var uaIndex by remember { mutableStateOf(0) }
-    var webError by remember { mutableStateOf<String?>(null) }
-    var pageCheckToken by remember { mutableStateOf(0) }
     val webViewVersion = remember { com.makay.save.util.WebViewInfo.currentVersionName() }
     val webViewOutdated = remember { LoginRecoveryPolicy.isOutdatedWebView(webViewVersion) }
+    val uaList = remember { LoginRecoveryPolicy.userAgents(webViewVersion, Http.MOBILE_UA, Http.DESKTOP_UA) }
+    var uaIndex by remember { mutableStateOf(0) }
+    var softwareTried by remember { mutableStateOf(false) }
+    var webError by remember { mutableStateOf<String?>(null) }
+    var pageCheckToken by remember { mutableStateOf(0) }
+
+    // İlk denemede gerçek WebView sürümüne uygun UA kullan (sunucu uyumlu JS paketi döndürsün)
+    val initialUa = uaList.firstOrNull() ?: Http.MOBILE_UA
+
+    /** Sayfayı sıfır verilerle, verilen UA ve çizim moduyla yeniden yükler. */
+    fun reloadLogin(webView: WebView, ua: String, software: Boolean) {
+        runCatching { CookieManager.getInstance().removeAllCookies(null) }
+        runCatching { CookieManager.getInstance().flush() }
+        runCatching { webView.clearCache(true) }
+        runCatching {
+            if (software) {
+                webView.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+            } else {
+                webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            }
+        }
+        webView.settings.userAgentString = ua
+        loading = true
+        webView.loadUrl(platform.loginUrl)
+    }
 
     /**
      * Sayfa yüklendikten sonra gerçekten içerik çizildi mi kontrol eder.
-     * Boş/siyah kaldıysa sıradaki User-Agent ile otomatik yeniden dener; tümü tükenirse
-     * kullanıcıya WebView sürümüyle birlikte açık hata ve seçenekler gösterir.
+     * Boş/siyah kaldıysa sıradaki User-Agent ile otomatik yeniden dener; UA'lar bitince
+     * bir kez yazılımsal çizimle (LAYER_TYPE_SOFTWARE) dener; yine olmazsa kullanıcıya
+     * WebView sürümüyle birlikte açık hata ve seçenekler gösterir.
      */
     fun schedulePageCheck(webView: WebView) {
         val token = ++pageCheckToken
@@ -100,21 +122,21 @@ fun WebLoginScreen(
                 val textLen = d?.optInt("t", -1) ?: -1
                 val hasInput = d?.optBoolean("i", false) ?: false
                 val hasRoot = d?.optBoolean("r", false) ?: false
-                val blank = LoginRecoveryPolicy.isBlankPage(textLen, hasInput, hasRoot)
+                // JS hiç yanıt vermediyse (d == null) de boş/çalışmayan sayfa say
+                val blank = d == null || LoginRecoveryPolicy.isBlankPage(textLen, hasInput, hasRoot)
+                SoftErrorLogger.debug("WebLogin", "Sayfa kontrolü: textLen=$textLen input=$hasInput root=$hasRoot blank=$blank ua=$uaIndex sw=$softwareTried")
                 if (blank) {
                     val next = LoginRecoveryPolicy.nextUaIndex(uaIndex, uaList.size)
                     if (next != null) {
                         uaIndex = next
                         SoftErrorLogger.warn("WebLogin", "Giriş sayfası boş (UA=$uaIndex); sıradaki UA deneniyor: $next")
-                        // Bozuk/çakışan çerez veya önbellek sayfayı kilitleyebilir: temizleyip yeniden dene
-                        runCatching { CookieManager.getInstance().removeAllCookies(null) }
-                        runCatching { CookieManager.getInstance().flush() }
-                        runCatching { webView.clearCache(true) }
-                        webView.settings.userAgentString = uaList[next]
-                        loading = true
-                        webView.loadUrl(platform.loginUrl)
+                        reloadLogin(webView, uaList[next], softwareTried)
+                    } else if (!softwareTried) {
+                        softwareTried = true
+                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası UA denemelerinde boş; yazılımsal çizimle denenecek")
+                        reloadLogin(webView, uaList.firstOrNull() ?: Http.MOBILE_UA, software = true)
                     } else {
-                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası tüm UA'larda boş (WebView $webViewVersion)")
+                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası tüm denemelerde boş (WebView $webViewVersion)")
                         webError = com.makay.save.util.Lang.t(
                             LoginRecoveryPolicy.blankFailureMessage(webViewVersion),
                             LoginRecoveryPolicy.blankFailureMessage(webViewVersion, english = true),
@@ -234,8 +256,11 @@ fun WebLoginScreen(
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
-                            settings.userAgentString = Http.MOBILE_UA
+                            // Gerçek WebView sürümüne uygun UA: sunucu uyumlu JS paketi döndürsün
+                            settings.userAgentString = initialUa
                             settings.mediaPlaybackRequiresUserGesture = true
+                            // Siyah zemin yerine beyaz: sayfa çizilmezse bile arayüz ayırt edilebilsin
+                            setBackgroundColor(android.graphics.Color.WHITE)
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             disableForceDark()
@@ -380,12 +405,13 @@ fun WebLoginScreen(
                                 text = tr("Tekrar dene"),
                                 onClick = {
                                     uaIndex = 0
+                                    softwareTried = false
                                     webError = null
-                                    loading = true
                                     val wv = webViewRef
                                     if (wv != null) {
-                                        wv.settings.userAgentString = uaList[0]
-                                        wv.loadUrl(platform.loginUrl)
+                                        reloadLogin(wv, uaList.firstOrNull() ?: Http.MOBILE_UA, software = false)
+                                    } else {
+                                        loading = true
                                     }
                                 }
                             )
@@ -424,8 +450,14 @@ fun WebLoginScreen(
                     Spacer(Modifier.height(4.dp))
                 }
                 Text(
-                    tr("Giriş sonrası “Hazırım”a dokunun. �?ifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur."),
+                    tr("Giriş sonrası “Hazırım”a dokunun. Şifreniz uygulamada saklanmaz; oturum çerezleri cihazda şifreli tutulur."),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                // Tanılama: cihazdaki WebView sürümü (sorun bildirirken belirtmek için)
+                Text(
+                    "WebView: ${webViewVersion ?: "bilinmiyor"}",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (sessionDetected) {

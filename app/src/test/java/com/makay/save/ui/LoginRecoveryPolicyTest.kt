@@ -16,8 +16,8 @@ class LoginRecoveryPolicyTest {
         assertTrue(LoginRecoveryPolicy.isBlankPage(textLength = 5, hasInput = false, hasRoot = false))
         // Siyah ekranda React kökü DOM'da bulunabilir; kök varlığı "çizildi" kanıtı değildir
         assertTrue(LoginRecoveryPolicy.isBlankPage(textLength = 0, hasInput = false, hasRoot = true))
-        // JS çalıştırılamadıysa (t < 0) karar verilmez
-        assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = -1, hasInput = false, hasRoot = false))
+        // JS hiç çalışmadıysa (t < 0) sayfa boş/çalışmıyor sayılır → kurtarma tetiklenir
+        assertTrue(LoginRecoveryPolicy.isBlankPage(textLength = -1, hasInput = false, hasRoot = false))
         // Form alanı veya görünür metin varsa sayfa çizilmiştir
         assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = 0, hasInput = true, hasRoot = false))
         assertFalse(LoginRecoveryPolicy.isBlankPage(textLength = 500, hasInput = false, hasRoot = false))
@@ -25,14 +25,34 @@ class LoginRecoveryPolicyTest {
     }
 
     @Test
-    fun uaAttemptsAdvanceThenExhaust() {
-        val uas = LoginRecoveryPolicy.userAgents("mobile", "desktop")
+    fun userAgentMatchesActualWebViewMajorVersion() {
+        val ua = LoginRecoveryPolicy.uaForVersion("90.0.4430.91")
+        assertNotNull(ua)
+        assertTrue(ua!!.contains("Chrome/90.0.0.0 Mobile Safari"))
+        assertTrue(LoginRecoveryPolicy.uaForVersion("124.0.6367.82")!!.contains("Chrome/124.0.0.0"))
+        assertNull(LoginRecoveryPolicy.uaForVersion(null))
+        assertNull(LoginRecoveryPolicy.uaForVersion("bilinmiyor"))
+    }
+
+    @Test
+    fun realVersionUaIsFirstThenFallbacks() {
+        val uas = LoginRecoveryPolicy.userAgents("90.0.4430.91", "mobile", "desktop")
         assertEquals(4, uas.size)
-        assertEquals("mobile", uas[0])
-        assertEquals("desktop", uas[1])
+        assertTrue(uas[0].contains("Chrome/90.0.0.0"))
+        assertEquals("mobile", uas[1])
+        assertEquals("desktop", uas[2])
+        // Sürüm bilinmiyorsa gerçek-UA girdisi atlanır
+        val noVersion = LoginRecoveryPolicy.userAgents(null, "mobile", "desktop")
+        assertEquals(3, noVersion.size)
+        assertEquals("mobile", noVersion[0])
+    }
+
+    @Test
+    fun uaAttemptsAdvanceThenExhaust() {
+        val uas = LoginRecoveryPolicy.userAgents("124.0.6367.82", "mobile", "desktop")
         assertEquals(1, LoginRecoveryPolicy.nextUaIndex(0, uas.size))
-        assertEquals(3, LoginRecoveryPolicy.nextUaIndex(2, uas.size))
-        assertNull(LoginRecoveryPolicy.nextUaIndex(3, uas.size))
+        assertEquals(uas.size - 1, LoginRecoveryPolicy.nextUaIndex(uas.size - 2, uas.size))
+        assertNull(LoginRecoveryPolicy.nextUaIndex(uas.size - 1, uas.size))
     }
 
     @Test

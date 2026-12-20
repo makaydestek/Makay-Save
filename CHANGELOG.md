@@ -3,6 +3,30 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.19] - 2026-12-20
+
+### Düzeltilen
+- **Giriş sayfası hâlâ siyah kalıyordu — asıl neden: UA / WebView motoru uyumsuzluğu.**
+  Instagram giriş sayfası saf React SPA'dır (siyah splash). Cihazın WebView motoru eskiyken
+  (ör. Chrome 90) uygulama "Chrome/124" UA'sı gönderiyordu; Instagram modern JS paketini
+  döndürüyor, motor ayrıştıramıyor ve sayfa sonsuza dek siyah splash'te kalıyordu.
+  - İlk denemede artık **cihazın gerçek Android System WebView sürümüne uygun User-Agent**
+    üretilir (`LoginRecoveryPolicy.uaForVersion`: "124.0.6367.82" → `Chrome/124.0.0.0`).
+  - Sonra sırayla: standart mobil UA → masaüstü Chrome → reduced Android UA.
+- **JS hiç çalışmadığında kurtarma tetiklenmiyordu**: `evaluateJavascript` yanıt vermezse
+  (null) sayfa "boş" sayılmıyordu. Artık yanıt gelmemesi de boş sayılır → otomatik yeniden
+  deneme devreye girer.
+- **Yazılımsal çizim yedeği**: tüm UA denemeleri boş dönerse bir kez `LAYER_TYPE_SOFTWARE`
+  ile yeniden yüklenir (donanım hızlandırmalı siyah WebView sorunlarına karşı).
+- WebView zemini beyaza ayarlandı (siyah zemin yerine ayırt edilebilir).
+- Giriş ekranının altında tanılama için cihazın **WebView sürümü** yazılır
+  ("WebView: 124.0.6367.82"); hata kartındaki "WebView'ı güncelle" düğmesi korunur.
+- Bozuk "Şifreniz" karakteri düzeltildi.
+
+### Testler
+- `LoginRecoveryPolicyTest` güncellendi (gerçek sürüm UA'sı, JS'siz null yanıt kararı) —
+  toplam 183 birim testi.
+
 ## [1.0.18] - 2026-12-20
 
 ### Düzeltilen
