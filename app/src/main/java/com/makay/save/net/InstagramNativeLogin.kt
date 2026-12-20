@@ -47,7 +47,10 @@ object InstagramNativeLogin {
             o.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() && it != "null" }
 
         if (o.get("authenticated")?.takeIf { it.isJsonPrimitive }?.asBoolean == true) {
-            val user = str("user") ?: fallbackUsername
+            // Instagram bazen "user": true (boolean) döndürür; bu kullanıcı adı değildir
+            val rawUser = o.get("user")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
+                ?.takeIf { it.isString }?.asString
+            val user = rawUser?.takeIf { it.isNotBlank() } ?: fallbackUsername
             return Outcome.Success(user)
         }
         if (o.get("two_factor_required")?.takeIf { it.isJsonPrimitive }?.asBoolean == true) {
@@ -164,6 +167,11 @@ object InstagramNativeLogin {
             csrf = pairs["csrftoken"].orEmpty().ifBlank { extractCsrfFromHtml(html).orEmpty() }
             val merged = LinkedHashMap<String, String>()
             merged.putAll(pairs)
+            // Kavanozda kalan çerezler (mid, ig_did ...) da POST'a eklensin
+            sessionStore.cookieJar().cookiesFor(SocialPlatform.INSTAGRAM.id).forEach { line ->
+                val parts = line.split('\u0001')
+                if (parts.size >= 4) merged.putIfAbsent(parts[2], parts[3])
+            }
             if (csrf.isNotBlank()) merged.putIfAbsent("csrftoken", csrf)
             cookieHeader = merged.entries.joinToString("; ") { it.key + "=" + it.value }
         }
@@ -197,10 +205,21 @@ object InstagramNativeLogin {
                 .add("optIntoOneTap", "false")
                 .build()
             val req = loginHeaders(csrf, agent, cookieHeader).url(LOGIN_AJAX).post(form).build()
+            var loginSetCookies: List<String> = emptyList()
             val (code, body) = client.newCall(req).execute().use { resp ->
+                loginSetCookies = resp.headers("Set-Cookie")
                 resp.code to resp.body?.string().orEmpty()
             }
-            SoftErrorLogger.debug("IGNativeLogin", "login HTTP $code len=" + body.length)
+            // Giriş yanıtındaki oturum çerezleri (sessionid, ds_user_id, csrftoken ...)
+            val loginCookiePairs = parseSetCookiePairs(loginSetCookies)
+            SoftErrorLogger.debug(
+                "IGNativeLogin",
+                "login HTTP $code len=" + body.length + " set-cookie=" + loginCookiePairs.keys
+            )
+            importSetCookies(sessionStore, loginSetCookies)
+            if (loginCookiePairs.isNotEmpty()) {
+                runCatching { sessionStore.persist(SocialPlatform.INSTAGRAM.id) }
+            }
             if (body.isBlank() || !body.trimStart().startsWith("{")) {
                 val snippet = body.replace(Regex("\\s+"), " ").take(120)
                 return Outcome.Failure("Giriş sunucusu beklenmeyen yanıt döndürdü (HTTP $code) $snippet".trim())
@@ -240,10 +259,15 @@ object InstagramNativeLogin {
                 .add("optIntoOneTap", "false")
                 .build()
             val req = loginHeaders(csrf, agent, cookieHeader).url(LOGIN_AJAX).post(form).build()
+            var setCookies: List<String> = emptyList()
             val (httpCode, body) = client.newCall(req).execute().use { resp ->
+                setCookies = resp.headers("Set-Cookie")
                 resp.code to resp.body?.string().orEmpty()
             }
             SoftErrorLogger.debug("IGNativeLogin", "2fa HTTP $httpCode len=" + body.length)
+            val pairs = parseSetCookiePairs(setCookies)
+            importSetCookies(sessionStore, setCookies)
+            if (pairs.isNotEmpty()) runCatching { sessionStore.persist(SocialPlatform.INSTAGRAM.id) }
             parseResponse(body, fallbackUsername = username.trim())
         }.getOrElse { e ->
             SoftErrorLogger.warn("IGNativeLogin", "2FA hatası", e)

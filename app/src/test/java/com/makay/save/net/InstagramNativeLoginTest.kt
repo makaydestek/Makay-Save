@@ -22,6 +22,14 @@ class InstagramNativeLoginTest {
     }
 
     @Test
+    fun booleanUserTrueIsNotUsedAsUsername() {
+        // Instagram bazen {"authenticated":true,"user":true,"userId":"..."} döndürür
+        val out = InstagramNativeLogin.parseResponse("""{"authenticated":true,"user":true,"userId":"123"}""", fallbackUsername = "jackman870")
+        assertTrue(out is InstagramNativeLogin.Outcome.Success)
+        assertEquals("jackman870", (out as InstagramNativeLogin.Outcome.Success).username)
+    }
+
+    @Test
     fun twoFactorIsDetected() {
         val json = """{"message":"two_factor_required","two_factor_required":true,"two_factor_info":{"two_factor_identifier":"abc123","username":"nasa"}}"""
         val out = InstagramNativeLogin.parseResponse(json)

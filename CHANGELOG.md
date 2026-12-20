@@ -3,6 +3,23 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.24] - 2026-12-20
+
+### Düzeltilen
+- **Yerel Instagram girişi başarılı olmasına rağmen "oturum bulunamadı" diyordu**: Giriş
+  yanıtı `{"authenticated":true,...}` (HTTP 200) dönüyor ancak yanıttaki `Set-Cookie`
+  çerezleri (`sessionid`, `ds_user_id`, `csrftoken`...) oturum kavanozuna aktarılmıyordu →
+  `hasSession=false` → "Instagram oturumu bulunamadı" mesajı. Artık giriş ve 2FA yanıtlarının
+  `Set-Cookie` başlıkları kavanoza aktarılıp diske (Keystore) yazılır.
+- **`"user": true` boolean değeri kullanıcı adı sanılıyordu**: Instagram giriş yanıtı bazen
+  `"user": true` (boolean) döndürür; artık bu değer kullanıcı adı olarak kullanılmaz, girilen
+  kullanıcı adına geri düşülür.
+- Giriş sayfası isteğinde `Set-Cookie` gelmese bile kavanozdaki çerezler (`mid`, `ig_did`...)
+  giriş POST'una `Cookie` başlığı olarak eklenir.
+
+### Testler
+- Boolean `user` yanıtı için test eklendi — toplam **194 birim testi**.
+
 ## [1.0.23] - 2026-12-20
 
 ### Düzeltilen
