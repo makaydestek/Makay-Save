@@ -11,15 +11,25 @@ package com.makay.save.ui
  */
 object LoginRecoveryPolicy {
 
-    /** Sayfanın gerçekten çizilip çizilmediğini ölçen JS sorgusu. */
+    /** Sayfanın gerçekten çizilip çizilmediğini ölçen JS sorgusu (readyState dahil). */
     const val PAGE_CHECK_JS: String =
         "(function(){try{" +
             "var b=document.body;" +
             "var t=b?(b.innerText||''):'';" +
             "var i=!!document.querySelector('input,form,textarea');" +
             "var r=!!document.querySelector('#react-root,#mount_0_0_,main,[role=\"main\"]');" +
-            "return JSON.stringify({t:t.trim().length,i:i,r:r});" +
-            "}catch(e){return JSON.stringify({t:-1,i:false,r:false});}})()"
+            "var rs=document.readyState||'';" +
+            "return JSON.stringify({t:t.trim().length,i:i,r:r,rs:rs});" +
+            "}catch(e){return JSON.stringify({t:-1,i:false,r:false,rs:''});}})()"
+
+    /** İlk çizim kontrolüne kadar beklenecek süre (ms) — React uygulaması yüklensin. */
+    const val FIRST_CHECK_DELAY_MS: Long = 6_000L
+
+    /** Sayfa hâlâ yükleniyorsa (readyState != complete) tekrar kontrol aralığı (ms). */
+    const val RECHECK_DELAY_MS: Long = 2_000L
+
+    /** Bir sayfa yüklemesi için en fazla bekleme (ms). Bu süre sonunda hâlâ boşsa kurtarma başlar. */
+    const val MAX_WAIT_FOR_CONTENT_MS: Long = 20_000L
 
     /** WebView sürüm adından ana sürüm (ör. "124.0.6367.82" → 124). */
     fun majorVersion(versionName: String?): Int? =

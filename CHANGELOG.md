@@ -3,6 +3,21 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.20] - 2026-12-20
+
+### Düzeltilen
+- **Giriş sayfası siyah kalıyordu — sonsuz yeniden yükleme döngüsü**: WebView 159 gibi yeni
+  motorlarda sorun UA değildi. v1.0.17+ boş-sayfa kontrolü sayfa yüklendikten **3.5 saniye**
+  sonra "boş" sayıp sayfayı yeniden yüklüyordu; Instagram giriş sayfası ağır bir React
+  uygulaması olduğundan yavaş bağlantıda bu sürede çizilemiyor, her seferinde sıfırlanıyor
+  ve hiçbir zaman tamamlanamıyordu (siyah ekran).
+  - Kontrol artık sabit 3.5 sn yerine **kademeli**: ilk kontrol 6 sn sonra; sayfa hâlâ
+    yükleniyorsa 2 sn aralıkla **20 saniyeye kadar** izlenir (`readyState` dahil); ancak
+    süre sonunda hâlâ boşsa UA/yazılımsal çizim kurtarma denemeleri başlar.
+  - Yükleme sırasında siyah alan yerine "Giriş sayfası yükleniyor…" göstergesi görünür.
+  - Kurtarma öncesi sayfa her seferinde sıfırlanmaz; yalnızca gerçekten boş kaldığında
+    yeniden yüklenir.
+
 ## [1.0.19] - 2026-12-20
 
 ### Düzeltilen

@@ -85,6 +85,9 @@ fun WebLoginScreen(
     var softwareTried by remember { mutableStateOf(false) }
     var webError by remember { mutableStateOf<String?>(null) }
     var pageCheckToken by remember { mutableStateOf(0) }
+    val pageLoadToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+    val pageStartedAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
+    var pageStatus by remember { mutableStateOf("") }
 
     // İlk denemede gerçek WebView sürümüne uygun UA kullan (sunucu uyumlu JS paketi döndürsün)
     val initialUa = uaList.firstOrNull() ?: Http.MOBILE_UA
@@ -102,52 +105,84 @@ fun WebLoginScreen(
             }
         }
         webView.settings.userAgentString = ua
+        pageCheckToken++
+        pageLoadToken.incrementAndGet()
+        pageStartedAt.set(System.currentTimeMillis())
+        pageStatus = ""
         loading = true
         webView.loadUrl(platform.loginUrl)
     }
 
     /**
      * Sayfa yüklendikten sonra gerçekten içerik çizildi mi kontrol eder.
-     * Boş/siyah kaldıysa sıradaki User-Agent ile otomatik yeniden dener; UA'lar bitince
-     * bir kez yazılımsal çizimle (LAYER_TYPE_SOFTWARE) dener; yine olmazsa kullanıcıya
-     * WebView sürümüyle birlikte açık hata ve seçenekler gösterir.
+     *
+     * ÖNEMLİ: Instagram giriş sayfası ağır bir React uygulamasıdır; yavaş bağlantıda birkaç
+     * saniyede çizilebilir. Bu yüzden kontrol anında karar verilmez: sayfa yüklemesi
+     * [LoginRecoveryPolicy.MAX_WAIT_FOR_CONTENT_MS] süresince izlenir, `readyState` tamamlanana
+     * ve içerik görünene kadar beklenir. Hâlâ boşsa sıradaki UA / yazılımsal çizim denenir.
+     * (Önceki sürüm 3.5 sn sonra yeniden yüklüyordu → yavaş bağlantıda sayfa hiç tamamlanmıyordu.)
      */
     fun schedulePageCheck(webView: WebView) {
+        val loadToken = pageLoadToken.get()
         val token = ++pageCheckToken
-        webView.postDelayed({
-            if (webView !== webViewRef || token != pageCheckToken) return@postDelayed
+        fun recoverOrWait() {
+            if (webView !== webViewRef || token != pageCheckToken || loadToken != pageLoadToken.get()) return
             webView.evaluateJavascript(LoginRecoveryPolicy.PAGE_CHECK_JS) { raw ->
-                if (webView !== webViewRef || token != pageCheckToken) return@evaluateJavascript
+                if (webView !== webViewRef || token != pageCheckToken || loadToken != pageLoadToken.get()) return@evaluateJavascript
                 val d = decodeJsResult(raw)
                 val textLen = d?.optInt("t", -1) ?: -1
                 val hasInput = d?.optBoolean("i", false) ?: false
                 val hasRoot = d?.optBoolean("r", false) ?: false
-                // JS hiç yanıt vermediyse (d == null) de boş/çalışmayan sayfa say
+                val readyState = d?.optString("rs", "") ?: ""
                 val blank = d == null || LoginRecoveryPolicy.isBlankPage(textLen, hasInput, hasRoot)
-                SoftErrorLogger.debug("WebLogin", "Sayfa kontrolü: textLen=$textLen input=$hasInput root=$hasRoot blank=$blank ua=$uaIndex sw=$softwareTried")
-                if (blank) {
-                    val next = LoginRecoveryPolicy.nextUaIndex(uaIndex, uaList.size)
-                    if (next != null) {
-                        uaIndex = next
-                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası boş (UA=$uaIndex); sıradaki UA deneniyor: $next")
-                        reloadLogin(webView, uaList[next], softwareTried)
-                    } else if (!softwareTried) {
-                        softwareTried = true
-                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası UA denemelerinde boş; yazılımsal çizimle denenecek")
-                        reloadLogin(webView, uaList.firstOrNull() ?: Http.MOBILE_UA, software = true)
-                    } else {
-                        SoftErrorLogger.warn("WebLogin", "Giriş sayfası tüm denemelerde boş (WebView $webViewVersion)")
-                        webError = com.makay.save.util.Lang.t(
-                            LoginRecoveryPolicy.blankFailureMessage(webViewVersion),
-                            LoginRecoveryPolicy.blankFailureMessage(webViewVersion, english = true),
-                            context
-                        )
-                    }
-                } else {
+                val elapsed = System.currentTimeMillis() - pageStartedAt.get()
+                SoftErrorLogger.debug(
+                    "WebLogin",
+                    "Sayfa kontrolü: textLen=$textLen input=$hasInput root=$hasRoot rs=$readyState blank=$blank elapsed=${elapsed}ms ua=$uaIndex sw=$softwareTried"
+                )
+                if (!blank) {
                     webError = null
+                    pageStatus = ""
+                    return@evaluateJavascript
+                }
+                // Sayfa henüz yükleniyor olabilir: süre dolana kadar bekle
+                if (elapsed < LoginRecoveryPolicy.MAX_WAIT_FOR_CONTENT_MS) {
+                    loading = true
+                    pageStatus = com.makay.save.util.Lang.t(
+                        "Giriş sayfası yükleniyor…", "Loading login page…", context
+                    )
+                    webView.postDelayed({
+                        if (webView === webViewRef && token == pageCheckToken && loadToken == pageLoadToken.get()) {
+                            recoverOrWait()
+                        }
+                    }, LoginRecoveryPolicy.RECHECK_DELAY_MS)
+                    return@evaluateJavascript
+                }
+                // Süre doldu ve sayfa hâlâ boş: kurtarma denemeleri
+                val next = LoginRecoveryPolicy.nextUaIndex(uaIndex, uaList.size)
+                if (next != null) {
+                    uaIndex = next
+                    SoftErrorLogger.warn("WebLogin", "Giriş sayfası boş (UA=$uaIndex); sıradaki UA deneniyor: $next")
+                    reloadLogin(webView, uaList[next], softwareTried)
+                } else if (!softwareTried) {
+                    softwareTried = true
+                    SoftErrorLogger.warn("WebLogin", "Giriş sayfası UA denemelerinde boş; yazılımsal çizimle denenecek")
+                    reloadLogin(webView, uaList.firstOrNull() ?: Http.MOBILE_UA, software = true)
+                } else {
+                    SoftErrorLogger.warn("WebLogin", "Giriş sayfası tüm denemelerde boş (WebView $webViewVersion)")
+                    webError = com.makay.save.util.Lang.t(
+                        LoginRecoveryPolicy.blankFailureMessage(webViewVersion),
+                        LoginRecoveryPolicy.blankFailureMessage(webViewVersion, english = true),
+                        context
+                    )
                 }
             }
-        }, 3500)
+        }
+        webView.postDelayed({
+            if (webView === webViewRef && token == pageCheckToken && loadToken == pageLoadToken.get()) {
+                recoverOrWait()
+            }
+        }, LoginRecoveryPolicy.FIRST_CHECK_DELAY_MS)
     }
 
     fun collectUsername(webView: WebView, callback: (String?) -> Unit) {
@@ -281,6 +316,8 @@ fun WebLoginScreen(
 
                                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                                     loading = true
+                                    pageLoadToken.incrementAndGet()
+                                    pageStartedAt.set(System.currentTimeMillis())
                                 }
 
                                 override fun onPageFinished(view: WebView, url: String?) {
@@ -358,7 +395,20 @@ fun WebLoginScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 if (loading) {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp))
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator(Modifier.size(36.dp))
+                        if (pageStatus.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                pageStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
                 if (webError != null) {
                     RoundedCard(
