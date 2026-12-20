@@ -3,6 +3,22 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.23] - 2026-12-20
+
+### Düzeltilen
+- **Yerel Instagram girişi "çerez alınamadı" hatası veriyordu**: Giriş sayfası isteği başarılı
+  olmasına rağmen `csrftoken` çerez kavanozuna düşmeyince giriş yapılamıyordu. Artık çerezler
+  **kavanoza güvenmeden doğrudan yanıt başlıklarından (`Set-Cookie`) ve HTML'den
+  (`csrf_token`) okunur**; giriş isteğine açık `Cookie` başlığı eklenir; okunan çerezler
+  kavanoza da aktarılır. Hata durumunda HTTP kodu ve yanıt özeti gösterilir.
+- Giriş/2FA yanıtı JSON değilse (ör. Instagram HTML hata sayfası döndürdüyse) kullanıcıya
+  "Giriş sunucusu beklenmeyen yanıt döndürdü (HTTP ...)" mesajı ve yanıt özeti gösterilir.
+- 2FA adımında da kavanozdaki tüm çerezler `Cookie` başlığı olarak gönderilir.
+- Teşhis panelinde yerel giriş denemeleri de görünür ("nativelogin success/2fa/fail/challenge").
+
+### Testler
+- `extractCsrfFromHtml` ve `parseSetCookiePairs` testleri eklendi — toplam **193 birim testi**.
+
 ## [1.0.22] - 2026-12-20
 
 ### Eklenen

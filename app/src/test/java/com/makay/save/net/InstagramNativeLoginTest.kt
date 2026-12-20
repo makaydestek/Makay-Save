@@ -63,6 +63,29 @@ class InstagramNativeLoginTest {
     }
 
     @Test
+    fun csrfExtractedFromHtml() {
+        val html = """<html><script>window._sharedData = {"csrf_token":"ABC123xyz"};</script></html>"""
+        assertEquals("ABC123xyz", InstagramNativeLogin.extractCsrfFromHtml(html))
+        org.junit.Assert.assertNull(InstagramNativeLogin.extractCsrfFromHtml("<html></html>"))
+        org.junit.Assert.assertNull(InstagramNativeLogin.extractCsrfFromHtml(null))
+    }
+
+    @Test
+    fun setCookiePairsAreParsed() {
+        val pairs = InstagramNativeLogin.parseSetCookiePairs(
+            listOf(
+                "csrftoken=FsUGXS18; expires=Mon, 24-Jan-2028 08:59:29 GMT; path=/; domain=.instagram.com; secure; SameSite=None",
+                "mid=ayeY8QABAAHD; expires=Mon, 24-Jan-2028 08:59:29 GMT; path=/; domain=.instagram.com; secure; httponly",
+                "malformed",
+                "empty="
+            )
+        )
+        assertEquals("FsUGXS18", pairs["csrftoken"])
+        assertEquals("ayeY8QABAAHD", pairs["mid"])
+        assertEquals(2, pairs.size)
+    }
+
+    @Test
     fun invalidJsonDoesNotCrash() {
         val out = InstagramNativeLogin.parseResponse("<html>not json</html>")
         assertTrue(out is InstagramNativeLogin.Outcome.Failure)

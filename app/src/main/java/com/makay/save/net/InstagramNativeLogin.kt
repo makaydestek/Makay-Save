@@ -4,6 +4,7 @@ import com.google.gson.JsonParser
 import com.makay.save.data.model.SocialPlatform
 import com.makay.save.util.SoftErrorLogger
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 
 /**
@@ -15,9 +16,9 @@ import okhttp3.Request
  *
  * - Yanıtlar saf [parseResponse] ile yorumlanır (birim test edilebilir).
  * - Oturum çerezleri [Http.authedClient]'ın CookieJar'ı (SessionStore) üzerinden otomatik
- *   kaydedilir; çağıran taraf `sessionStore.persist("instagram")` çağırır.
- * - İki adımlı doğrulama (2FA) ve güvenlik doğrulaması (challenge/checkpoint) sonuçları
- *   ayrı dönüş tipleriyle bildirilir.
+ *   kaydedilir; ayrıca giriş sayfası yanıtının `Set-Cookie` başlıklarından doğrudan okunur
+ *   (kavanoz boş kalsa bile csrftoken bulunur).
+ * - İki adımlı doğrulama (2FA) ve güvenlik doğrulaması (challenge) ayrı sonuç tipleriyle bildirilir.
  */
 object InstagramNativeLogin {
 
@@ -82,6 +83,25 @@ object InstagramNativeLogin {
         return Outcome.Failure(message.ifBlank { "Giriş başarısız" })
     }
 
+    /** HTML içindeki gömülü csrf_token değerini çıkarır (çerez kavanozuna güvenmeden). */
+    fun extractCsrfFromHtml(html: String?): String? =
+        Regex("\"csrf_token\"\\s*:\\s*\"([^\"]+)\"").find(html.orEmpty())
+            ?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+
+    /** Set-Cookie başlıklarından ad=değer çiftlerini toplar (aynı ad için son değer kazanır). */
+    fun parseSetCookiePairs(headers: List<String>): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        headers.forEach { raw ->
+            val nv = raw.substringBefore(';').trim()
+            val idx = nv.indexOf('=')
+            if (idx <= 0) return@forEach
+            val name = nv.substring(0, idx).trim()
+            val value = nv.substring(idx + 1).trim()
+            if (name.isNotEmpty() && value.isNotEmpty()) out[name] = value
+        }
+        return out
+    }
+
     private fun csrfToken(sessionStore: SessionStore): String {
         val serialized = sessionStore.cookieJar().cookiesFor(SocialPlatform.INSTAGRAM.id)
         for (line in serialized) {
@@ -91,7 +111,19 @@ object InstagramNativeLogin {
         return ""
     }
 
-    private fun loginHeaders(csrf: String, ua: String): Request.Builder =
+    /** Set-Cookie ham başlıklarını OkHttp Cookie olarak kavanoza ekler (host .instagram.com). */
+    private fun importSetCookies(sessionStore: SessionStore, headers: List<String>) {
+        val jar = sessionStore.cookieJar()
+        val base = runCatching {
+            "https://www.instagram.com/".toHttpUrl()
+        }.getOrNull() ?: return
+        val parsed = headers.mapNotNull { raw ->
+            runCatching { okhttp3.Cookie.parse(base, raw) }.getOrNull()
+        }
+        if (parsed.isNotEmpty()) jar.importCookies(SocialPlatform.INSTAGRAM.id, parsed)
+    }
+
+    private fun loginHeaders(csrf: String, ua: String, cookieHeader: String): Request.Builder =
         Request.Builder()
             .header("User-Agent", ua)
             .header("X-CSRFToken", csrf)
@@ -103,27 +135,60 @@ object InstagramNativeLogin {
             .header("Referer", LOGIN_PAGE)
             .header("Accept", "*/*")
             .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
+            .apply { if (cookieHeader.isNotBlank()) header("Cookie", cookieHeader) }
+
+    /**
+     * Giriş sayfasını çeker, csrftoken + çerezleri toplar. Kavanoz boş kalmış olsa bile
+     * yanıt başlıklarından (Set-Cookie) ve HTML'den okur.
+     * @return (HTTP kodu, csrf token, POST için Cookie başlığı)
+     */
+    private fun fetchPageCookies(
+        client: okhttp3.OkHttpClient,
+        agent: String,
+        sessionStore: SessionStore
+    ): Triple<Int, String, String> {
+        val pageReq = Request.Builder().url(LOGIN_PAGE)
+            .header("User-Agent", agent)
+            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+            .build()
+        var code = -1
+        var csrf = ""
+        var cookieHeader = ""
+        client.newCall(pageReq).execute().use { resp ->
+            code = resp.code
+            val setCookies = resp.headers("Set-Cookie")
+            val pairs = parseSetCookiePairs(setCookies)
+            SoftErrorLogger.debug("IGNativeLogin", "login page HTTP $code set-cookie=" + pairs.keys)
+            importSetCookies(sessionStore, setCookies)
+            val html = resp.body?.string().orEmpty()
+            csrf = pairs["csrftoken"].orEmpty().ifBlank { extractCsrfFromHtml(html).orEmpty() }
+            val merged = LinkedHashMap<String, String>()
+            merged.putAll(pairs)
+            if (csrf.isNotBlank()) merged.putIfAbsent("csrftoken", csrf)
+            cookieHeader = merged.entries.joinToString("; ") { it.key + "=" + it.value }
+        }
+        if (csrf.isBlank()) csrf = csrfToken(sessionStore)
+        if (csrf.isNotBlank() && !cookieHeader.contains("csrftoken=")) {
+            cookieHeader = (cookieHeader + "; csrftoken=" + csrf).trimStart(' ', ';')
+        }
+        return Triple(code, csrf, cookieHeader)
+    }
 
     /**
      * Kullanıcı adı ve şifre ile giriş dener. Ağ çağrısı yapar — IO thread'inde çağrılmalıdır.
-     * Çerezler otomatik olarak [SessionStore] kavanozuna yazılır (authedClient CookieJar).
+     * Çerezler [SessionStore] kavanozuna yazılır.
      */
     fun login(username: String, password: String, sessionStore: SessionStore, ua: String? = null): Outcome {
         val client = Http.authedClient
         val agent = ua ?: Http.MOBILE_UA
         return runCatching {
-            // 1) Giriş sayfasını çek: csrftoken + oturum çerezleri oluşsun
-            val pageReq = Request.Builder().url(LOGIN_PAGE)
-                .header("User-Agent", agent)
-                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                .build()
-            client.newCall(pageReq).execute().use { it.body?.string() }
-            val csrf = csrfToken(sessionStore)
+            val (pageCode, csrf, cookieHeader) = fetchPageCookies(client, agent, sessionStore)
             if (csrf.isBlank()) {
-                SoftErrorLogger.warn("IGNativeLogin", "csrftoken alınamadı")
-                return Outcome.Failure("Bağlantı kurulamadı (çerez alınamadı). İnternetinizi kontrol edin")
+                SoftErrorLogger.warn("IGNativeLogin", "csrftoken alınamadı (page HTTP $pageCode)")
+                return Outcome.Failure(
+                    "Instagram giriş sayfasına ulaşılamadı (HTTP $pageCode). İnternet bağlantınızı kontrol edip tekrar deneyin"
+                )
             }
-            // 2) Giriş isteği
             val encPassword = "#PWD_BROWSER:0:" + (System.currentTimeMillis() / 1000L) + ":" + password
             val form = FormBody.Builder()
                 .add("username", username.trim())
@@ -131,11 +196,14 @@ object InstagramNativeLogin {
                 .add("queryParams", "{}")
                 .add("optIntoOneTap", "false")
                 .build()
-            val req = loginHeaders(csrf, agent).url(LOGIN_AJAX).post(form).build()
-            val body = client.newCall(req).execute().use { resp ->
-                val text = resp.body?.string().orEmpty()
-                SoftErrorLogger.debug("IGNativeLogin", "login HTTP ${resp.code}")
-                text
+            val req = loginHeaders(csrf, agent, cookieHeader).url(LOGIN_AJAX).post(form).build()
+            val (code, body) = client.newCall(req).execute().use { resp ->
+                resp.code to resp.body?.string().orEmpty()
+            }
+            SoftErrorLogger.debug("IGNativeLogin", "login HTTP $code len=" + body.length)
+            if (body.isBlank() || !body.trimStart().startsWith("{")) {
+                val snippet = body.replace(Regex("\\s+"), " ").take(120)
+                return Outcome.Failure("Giriş sunucusu beklenmeyen yanıt döndürdü (HTTP $code) $snippet".trim())
             }
             parseResponse(body, fallbackUsername = username.trim())
         }.getOrElse { e ->
@@ -157,6 +225,11 @@ object InstagramNativeLogin {
         val agent = ua ?: Http.MOBILE_UA
         return runCatching {
             val csrf = csrfToken(sessionStore)
+            val cookieHeader = sessionStore.cookieJar().cookiesFor(SocialPlatform.INSTAGRAM.id)
+                .joinToString("; ") { line ->
+                    val p = line.split('\u0001')
+                    if (p.size >= 4) p[2] + "=" + p[3] else ""
+                }
             val encPassword = "#PWD_BROWSER:0:" + (System.currentTimeMillis() / 1000L) + ":" + password
             val form = FormBody.Builder()
                 .add("username", username.trim())
@@ -166,8 +239,11 @@ object InstagramNativeLogin {
                 .add("queryParams", "{}")
                 .add("optIntoOneTap", "false")
                 .build()
-            val req = loginHeaders(csrf, agent).url(LOGIN_AJAX).post(form).build()
-            val body = client.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val req = loginHeaders(csrf, agent, cookieHeader).url(LOGIN_AJAX).post(form).build()
+            val (httpCode, body) = client.newCall(req).execute().use { resp ->
+                resp.code to resp.body?.string().orEmpty()
+            }
+            SoftErrorLogger.debug("IGNativeLogin", "2fa HTTP $httpCode len=" + body.length)
             parseResponse(body, fallbackUsername = username.trim())
         }.getOrElse { e ->
             SoftErrorLogger.warn("IGNativeLogin", "2FA hatası", e)

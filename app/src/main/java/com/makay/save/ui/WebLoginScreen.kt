@@ -718,6 +718,7 @@ fun WebLoginScreen(
                                     onLoggedIn(platformId, result.username, true)
                                 }
                                 is com.makay.save.net.InstagramNativeLogin.Outcome.TwoFactor -> {
+                                    diag("nativelogin 2fa gerekli")
                                     native2faId = result.identifier
                                     nativeBusy = false
                                     nativeError = com.makay.save.util.Lang.t("İki adımlı doğrulama kodu gerekli", "Two-factor verification code required", context)
@@ -729,6 +730,7 @@ fun WebLoginScreen(
                                 }
                                 is com.makay.save.net.InstagramNativeLogin.Outcome.Failure -> {
                                     nativeBusy = false
+                                    diag("nativelogin fail " + result.message.take(80))
                                     nativeError = result.message
                                 }
                             }
