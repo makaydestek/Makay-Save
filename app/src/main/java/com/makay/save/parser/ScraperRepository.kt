@@ -389,7 +389,19 @@ class ScraperRepository {
         val html = fetchHtml(finalUrl, mobile = true, platformId = "tiktok")
             ?: return failure(parsed, platform = SocialPlatform.TIKTOK, platformId = "tiktok", sourceUrl = finalUrl)
         val items = TikTokParser.parse(html, parsed, quality)
-        if (items.isEmpty()) return failure(parsed, platform = SocialPlatform.TIKTOK, platformId = "tiktok", html = html, sourceUrl = finalUrl)
+        if (items.isEmpty()) {
+            val lower = html.lowercase()
+            val structureChanged = !lower.contains("__default_scope__") && !lower.contains("itemstruct") &&
+                !lower.contains("itemlist") && !lower.contains("iteminfolist")
+            val base = failure(parsed, platform = SocialPlatform.TIKTOK, platformId = "tiktok", html = html, sourceUrl = finalUrl)
+            if (structureChanged) {
+                SoftErrorLogger.warn("Scraper", "TikTok: sayfa yapısı değişmiş olabilir (beklenen JSON işaretleri yok)")
+                return base.copy(
+                    errorMessage = (base.errorMessage ?: "Medya bulunamadı") + " [tiktok: sayfa yapısı değişmiş olabilir]"
+                )
+            }
+            return base
+        }
         return MediaExtractionResult(
             sourceUrl = finalUrl,
             platform = SocialPlatform.TIKTOK,
@@ -608,7 +620,17 @@ class ScraperRepository {
         val html = fetchHtml(link.url, platformId = "snapchat")
             ?: return failure(link, platform = SocialPlatform.SNAPCHAT, platformId = "snapchat")
         val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.SNAPCHAT)
-        if (items.isEmpty()) return failure(link, platform = SocialPlatform.SNAPCHAT, platformId = "snapchat", html = html)
+        if (items.isEmpty()) {
+            // Snapchat içerikleri pratikte yalnız platform API'si + oturumla erişilebilir;
+            // og: meta çoğu gönderide medya içermez. Kullanıcıya net neden bildir.
+            val base = failure(link, platform = SocialPlatform.SNAPCHAT, platformId = "snapchat", html = html)
+            return base.copy(
+                requiresLogin = true,
+                problemCode = ExtractionProblem.LOGIN_REQUIRED.name,
+                errorMessage = "Snapchat içerikleri yalnızca oturumla ve platform API'si üzerinden erişilebilir",
+                username = link.username
+            )
+        }
         return MediaExtractionResult(link.url, SocialPlatform.SNAPCHAT, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
 

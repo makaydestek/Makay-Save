@@ -876,7 +876,23 @@ internal object PinterestParser {
             )
         }
         if (ogImage != null && items.isEmpty()) {
-            val origin = ogImage.replace("236x", "originals")
+            // Çoklu görsel / idea pin: pinimg görsellerini topla (236x/474x/736x → originals)
+            fun normalizePinimg(u: String): String = u
+                .replace("/236x/", "/originals/")
+                .replace("/474x/", "/originals/")
+                .replace("/736x/", "/originals/")
+                .replace("/564x/", "/originals/")
+                .replace("/1200x/", "/originals/")
+            val pinimg = Regex("https://i\\.pinimg\\.com/[^\"'\\\\\\s<>]+")
+                .findAll(html)
+                .map { unescapeHtml(it.value) }
+                .filter { !it.contains("/avatars/") && !it.contains("/75x75") && !it.contains("/30x30") }
+                .map { normalizePinimg(it) }
+                .distinct()
+                .take(12)
+                .toList()
+            val multi = pinimg.filter { it != normalizePinimg(ogImage) }
+            val origin = normalizePinimg(ogImage)
             items.add(
                 MediaItem(
                     id = "${SocialPlatform.PINTEREST.id}_${origin.hashCode()}",
@@ -894,6 +910,22 @@ internal object PinterestParser {
                     )
                 )
             )
+            multi.forEachIndexed { idx, u ->
+                items.add(
+                    MediaItem(
+                        id = "${SocialPlatform.PINTEREST.id}_multi_$idx",
+                        platform = SocialPlatform.PINTEREST,
+                        type = MediaType.PHOTO,
+                        url = u,
+                        thumbnailUrl = u,
+                        caption = desc,
+                        username = link.username,
+                        shortcode = link.shortcode,
+                        permalink = link.url,
+                        isCarouselChild = true
+                    )
+                )
+            }
         }
         return ParserHelpers.dedupeItems(items)
     }
@@ -1063,9 +1095,33 @@ internal object GenericMetaParser {
             count++
         }
         if (items.isEmpty()) {
-            val imgs = doc.select("img[src]").map { it.attr("src") }
-                .filter { it.startsWith("http") && !it.contains("logo", true) && !it.contains("icon", true) }
-                .distinct().take(6)
+            // DOM <img> yedeği: küçük/ikon/avatar görselleri ve data: URL'leri elenir;
+            // srcset varsa en yüksek çözünürlüklü aday seçilir (D4).
+            fun bestSrcset(srcset: String): String? {
+                if (srcset.isBlank()) return null
+                var best: String? = null
+                var bestW = -1
+                srcset.split(',').forEach { part ->
+                    val seg = part.trim().split(Regex("\\s+"))
+                    val url = seg.getOrNull(0)?.takeIf { it.startsWith("http") } ?: return@forEach
+                    val w = seg.getOrNull(1)?.replace(Regex("[^0-9]"), "")?.toIntOrNull() ?: 0
+                    if (w > bestW) { bestW = w; best = url }
+                }
+                return best
+            }
+            val junkImg = Regex("logo|icon|emoji|avatar|sprite|placeholder|spinner|loading|badge|qr-|/static/", RegexOption.IGNORE_CASE)
+            val imgs = doc.select("img").mapNotNull { el ->
+                val wAttr = el.attr("width").replace(Regex("[^0-9]"), "").toIntOrNull()
+                val hAttr = el.attr("height").replace(Regex("[^0-9]"), "").toIntOrNull()
+                if ((wAttr != null && wAttr in 1 until 120) || (hAttr != null && hAttr in 1 until 120)) return@mapNotNull null
+                val candidate = bestSrcset(el.attr("srcset"))
+                    ?: bestSrcset(el.attr("data-srcset"))
+                    ?: el.attr("src").takeIf { it.startsWith("http") }
+                    ?: el.attr("data-src").takeIf { it.startsWith("http") }
+                    ?: return@mapNotNull null
+                if (!candidate.startsWith("http") || junkImg.containsMatchIn(candidate)) return@mapNotNull null
+                candidate
+            }.distinct().take(6)
             imgs.forEachIndexed { idx, img ->
                 items.add(
                     MediaItem(

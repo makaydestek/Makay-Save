@@ -374,18 +374,7 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             if (parallelDone) return
         }
 
-        val referer = record.permalink ?: record.sourceUrl ?: record.platform.webOrigin
-        val builder = Request.Builder()
-            .url(record.url)
-            .header("User-Agent", Http.MOBILE_UA)
-            .header("Accept", "*/*")
-            .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
-            .apply {
-                if (referer.isNotEmpty()) header("Referer", referer)
-                if (record.platform == SocialPlatform.INSTAGRAM) {
-                    header("X-IG-App-ID", "936619743392459")
-                }
-            }
+        val builder = mediaRequestBuilder(record)
         if (requestedOffset > 0) {
             ResumePolicy.rangeHeader(requestedOffset)?.let { builder.header("Range", it) }
             ResumePolicy.ifRangeValidator(meta?.etag, meta?.lastModified)?.let {
@@ -477,12 +466,22 @@ class DownloadManagerEngine private constructor(private val app: Application) {
         }
     }
 
-    /** Medya isteği için ortak başlıklar (UA, Referer, Instagram app id). */
+    /**
+     * Medya isteği için platforma özel başlıklar:
+     *  - Instagram: girişte kullanılan UA + X-IG-App-ID (oturum UA'ya bağlı)
+     *  - Diğer platformlar: mobil UA + o platformun webOrigin Referer'ı (CDN'ler kaynağa göre
+     *    farklı davranabilir; ör. TikTok/Pinterest kendi alan adından gelmeyen isteği kısıtlar)
+     */
     private fun mediaRequestBuilder(record: DownloadRecord, url: String = record.url): Request.Builder {
-        val referer = record.permalink ?: record.sourceUrl ?: record.platform.webOrigin
-        val ua = if (record.platform == SocialPlatform.INSTAGRAM) {
-            Http.instagramUserAgent?.takeIf { it.isNotBlank() } ?: Http.MOBILE_UA
-        } else Http.MOBILE_UA
+        val platform = record.platform
+        val referer = record.permalink?.takeIf { it.isNotBlank() }
+            ?: record.sourceUrl?.takeIf { it.isNotBlank() }
+            ?: platform.webOrigin.ifBlank { "https://www.instagram.com/" }
+        val ua = when (platform) {
+            SocialPlatform.INSTAGRAM -> Http.instagramUserAgent?.takeIf { it.isNotBlank() } ?: Http.MOBILE_UA
+            SocialPlatform.YOUTUBE -> Http.DESKTOP_UA
+            else -> Http.MOBILE_UA
+        }
         return Request.Builder()
             .url(url)
             .header("User-Agent", ua)
@@ -490,8 +489,22 @@ class DownloadManagerEngine private constructor(private val app: Application) {
             .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
             .apply {
                 if (referer.isNotEmpty()) header("Referer", referer)
-                if (record.platform == SocialPlatform.INSTAGRAM) {
-                    header("X-IG-App-ID", "936619743392459")
+                when (platform) {
+                    SocialPlatform.INSTAGRAM -> {
+                        header("X-IG-App-ID", "936619743392459")
+                        header("X-ASBD-ID", "129477")
+                        header("X-IG-WWW-Claim", "0")
+                    }
+                    SocialPlatform.TIKTOK -> {
+                        header("X-Requested-With", "XMLHttpRequest")
+                    }
+                    SocialPlatform.TWITTER -> {
+                        header("Sec-Fetch-Dest", "video")
+                    }
+                    SocialPlatform.REDDIT -> {
+                        header("Sec-Fetch-Dest", "video")
+                    }
+                    else -> Unit
                 }
             }
     }

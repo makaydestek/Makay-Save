@@ -96,8 +96,16 @@ object ExtractionDiagnostics {
             if (lower.contains("verify to continue") || lower.contains("captcha") || lower.contains("_verify_")) {
                 return ExtractionProblem.BOT_CHECK
             }
+            if (lower.contains("this account is private") || lower.contains("account is private")) {
+                return ExtractionProblem.PRIVATE_ACCOUNT
+            }
             if (lower.contains("couldn't find this account") || lower.contains("video currently unavailable") ||
-                lower.contains("video unavailable")) return ExtractionProblem.NOT_FOUND
+                lower.contains("video unavailable") || lower.contains("this video is unavailable")) {
+                return ExtractionProblem.NOT_FOUND
+            }
+            if (lower.contains("something went wrong") || lower.contains("couldn't load")) {
+                return ExtractionProblem.NETWORK
+            }
         }
         if (platformId == "youtube") {
             if (lower.contains("playabilitystatus") && (lower.contains("login_required") || lower.contains("sign in to confirm"))) {

@@ -3,6 +3,30 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.33] - 2026-12-21
+
+### Düzeltilen — kalan platform kalemleri
+- **O2 — Pinterest çoklu görsel / idea pin**: Sayfadaki tüm `i.pinimg.com` görselleri toplanır
+  (`236x`/`474x`/`736x`/`564x` → `originals`), avatarlar elenir, en fazla 12 öğe listelenir.
+- **O10 — Snapchat**: `og:` meta medya bulamadığında artık "medya bulunamadı" yerine
+  `LOGIN_REQUIRED` + "Snapchat içerikleri yalnızca oturumla ve platform API'si üzerinden
+  erişilebilir" mesajı verilir (yanıltıcı hata kaldırıldı).
+- **D3 — TikTok teşhisi**: Özel hesap (`PRIVATE_ACCOUNT`), "something went wrong"/"couldn't
+  load" (`NETWORK`) ve sayfa yapısı değişimi (beklenen JSON işaretleri yoksa `PARSE_FAILED` +
+  günlükte "sayfa yapısı değişmiş olabilir" uyarısı) ayrıştırılır.
+- **D4 — Generic DOM görsel yedeği**: `<img>` fallback'inde küçük görseller (`width/height`
+  < 120), logo/ikon/avatar/placeholder URL'leri ve `data:` URL'leri elenir; `srcset` /
+  `data-srcset` varsa en yüksek çözünürlüklü aday seçilir.
+- **D5 — Platforma özel CDN başlıkları**: İndirme istekleri artık `mediaRequestBuilder` üzerinden
+  tek noktadan üretilir: Instagram (giriş UA'sı + `X-IG-App-ID`/`X-ASBD-ID`/`X-IG-WWW-Claim`),
+  YouTube (masaüstü UA), TikTok (`X-Requested-With`), X/Reddit (`Sec-Fetch-Dest: video`) ve
+  her platformun kendi `Referer`/`User-Agent` değeri. Paralel parça, HLS, resume ve normal
+  indirme yollarının tümü aynı başlıkları kullanır.
+
+### Testler
+- `RemainingFixesTest` eklendi (Pinterest çoklu görsel, generic DOM boyut/srcset filtresi,
+  TikTok private/yapı değişimi, Snapchat giriş duvarı) — toplam **215 birim testi**.
+
 ## [1.0.32] - 2026-12-21
 
 ### Düzeltilen — platform analiz raporundaki sorunlar
