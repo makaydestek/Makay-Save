@@ -3,6 +3,26 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.34] - 2026-12-21
+
+### Değişen
+- **Ayarlar ekranı sadeleştirildi (Makay ekosistemi düzeni)**: Tek uzun kart yığını yerine büyük
+  bölüm başlıkları ve gruplu kartlar: **Görünüm** (Tema Modu + Dil) → **İndirme** (klasör, kalite,
+  Wi-Fi, eşzamanlılık, dosya adı, medya bilgisi) → **Uygulama** (pano, paylaşımdan otomatik indir)
+  → **Gizlilik ve güvenlik** (PIN/biyometrik, oturum şifreleme, oturum/geçmiş silme) →
+  **Güncelleme** → **ℹ️ Hakkında**.
+- **Güncelleme ve Hakkında MakayCleaner ile aynı düzene getirildi**:
+  - Güncelleme: tam genişlik mavi **"🔄 Güncelleme kontrol et"** düğmesi + durum mesajı
+    (uzun açıklama metni kaldırıldı; güvenlik açıklaması yasal ekranda).
+  - ℹ️ Hakkında: MakaySave başlığı, "Sürüm: x.y.z", ayraç, **Geliştirici** — "Bu uygulamanın
+    tasarımı ve geliştirmesi Murat AKAY tarafından yapılmıştır.", ayraç, "© 2026 Tüm hakları
+    saklıdır. Sideload / yerel dağıtım için hazırlanmıştır." (TR/EN).
+  - Uzun yasal metinler Hakkında kartından çıkarıldı; "Kullanım koşulları ve gizlilik" ile
+    "Teşhis ve hata raporu" tek kartta iki satır olarak düzenlendi.
+- **"Bağlantı ile profil aç" Hesaplar'dan Ana Sayfa'ya taşındı**: Herkese açık profil/gönderi
+  bağlantısını gizli tarayıcıda açma alanı artık Ana Sayfa'da (bağlantı yapıştır kartının hemen
+  altında); Hesaplar sekmesi yalnızca hesap bağlama/oturum yönetimine odaklanır.
+
 ## [1.0.33] - 2026-12-21
 
 ### Düzeltilen — kalan platform kalemleri

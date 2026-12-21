@@ -185,6 +185,9 @@ fun SaveApp(
                     onOpenHistory = { nav.navigate(AppScreen.History) },
                     onQuickPlatform = { platform ->
                         nav.navigate(AppScreen.WebLogin(platform.id))
+                    },
+                    onOpenWebBrowse = { url ->
+                        nav.navigate(AppScreen.WebBrowse(url, com.makay.save.util.LinkUtils.parseLink(url).platform.id))
                     }
                 )
 

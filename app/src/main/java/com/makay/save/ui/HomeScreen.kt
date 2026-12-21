@@ -49,7 +49,8 @@ fun HomeScreen(
     onAnalyze: (String) -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenHistory: () -> Unit,
-    onQuickPlatform: (SocialPlatform) -> Unit
+    onQuickPlatform: (SocialPlatform) -> Unit,
+    onOpenWebBrowse: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val state by vm.resolve.collectAsStateWithLifecycle()
@@ -63,6 +64,7 @@ fun HomeScreen(
     val detected = remember(state.inputUrl) {
         LinkUtils.extractFirstUrl(state.inputUrl)?.let { LinkUtils.parseLink(it) }
     }
+    var profileUrl by remember { mutableStateOf("") }
 
     // Pano otomatik algılama: uygulama öne geldiğinde bağlantıyı otomatik yapıştırır ve çözer
     // (kullanıcı linki kopyalayıp uygulamayı açtığında ek adım gerekmesin).
@@ -183,6 +185,50 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+            }
+        }
+
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp)) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr("Bağlantı ile profil aç"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text(
+                        tr("Herkese açık bir profil/gönderi bağlantısını gizli tarayıcıda aç, medyayı topla."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = profileUrl,
+                        onValueChange = { profileUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(tr("instagram.com/kullaniciadi veya tiktok.com/@kullanici"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Go
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(
+                        text = tr("Gizli tarayıcıda aç"),
+                        icon = AppIcons.Public,
+                        enabled = profileUrl.isNotBlank(),
+                        onClick = {
+                            val url = LinkUtils.extractFirstUrl(profileUrl) ?: profileUrl.trim()
+                            if (url.startsWith("http")) onOpenWebBrowse(url)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }

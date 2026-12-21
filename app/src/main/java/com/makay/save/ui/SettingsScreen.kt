@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -27,10 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,18 +43,21 @@ import com.makay.save.update.AppUpdateViewModel
 import com.makay.save.update.findActivity
 import com.makay.save.util.Sanitize
 
-/** Ayarlar sekmesi: indirme tercihleri, güvenlik, güncelleme, hakkında. */
+/**
+ * Ayarlar sekmesi — Makay ekosistemi (MakayCleaner) düzeniyle sadeleştirildi:
+ * büyük bölüm başlıkları + gruplu kartlar:
+ *  Görünüm → İndirme → Uygulama → Gizlilik ve Güvenlik → Güncelleme → ℹ️ Hakkında
+ */
 @Composable
 fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack: (() -> Unit)? = null) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var confirmClearSessions by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var folderDialog by remember { mutableStateOf(false) }
     var showDiagDialog by remember { mutableStateOf(false) }
 
     // Güncelleme yöneticisi (MakayCleaner ile aynı GitHub Releases akışı)
-    val context = LocalContext.current
-    val lockContext = context
     val activity = remember(context) { context.findActivity() as? FragmentActivity }
     val updateVm: AppUpdateViewModel? = if (activity != null) {
         viewModel(
@@ -63,22 +69,103 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item { SectionHeader(loc("Ayarlar", "Settings"), tr("İndirme ve gizlilik tercihleri"), onBack = onBack) }
+        item {
+            TopBarTitle(title = loc("Ayarlar", "Settings"), onBack = onBack)
+        }
 
+        // ---------------- Görünüm ----------------
+        item { SettingsSection(loc("Görünüm", "Appearance")) }
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text(tr("İndirme"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        loc("Tema Modu", "Theme Mode"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        loc("Sistem, açık veya koyu görünüm", "System, light or dark appearance"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val themeLabels = mapOf(
+                        SaveSettings.THEME_SYSTEM to loc("Sistem", "System"),
+                        SaveSettings.THEME_LIGHT to loc("Açık", "Light"),
+                        SaveSettings.THEME_DARK to loc("Koyu", "Dark")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SaveSettings.themeOptions.forEach { mode ->
+                            Pill(
+                                text = themeLabels[mode] ?: mode,
+                                selected = settings.themeMode == mode,
+                                onClick = { vm.updateSettings { it.copy(themeMode = mode) } }
+                            )
+                        }
+                    }
+                    DividerLine()
+                    Text(
+                        tr("Dil"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    Text(
+                        loc("Arayüz dili; değişiklik hemen uygulanır", "Interface language; applied immediately"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val effective = com.makay.save.util.Lang.current()
+                        ?: if (com.makay.save.util.Lang.isEnglish(context)) com.makay.save.util.Lang.Lang.EN else com.makay.save.util.Lang.Lang.TR
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.makay.save.util.Lang.Lang.entries.forEach { lang ->
+                            Pill(
+                                text = lang.display,
+                                selected = effective == lang,
+                                onClick = {
+                                    com.makay.save.util.Lang.set(context, lang)
+                                    restartForLanguage(context)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------- İndirme ----------------
+        item { SettingsSection(tr("İndirme")) }
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp)) {
+                Column {
                     SettingRow(
                         title = tr("Kayıt klasörü"),
                         subtitle = "Pictures/${settings.subFolder} · Movies/${settings.subFolder} · Music/${settings.subFolder}",
-                        modifier = Modifier.androidxClickable { folderDialog = true }
+                        modifier = Modifier.clickable { folderDialog = true }
                     ) {
                         Text(tr("Değiştir"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    }
+                    DividerLine()
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(loc("Kalite tercihi", "Quality preference"), fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                SaveSettings.QUALITY_BEST to tr("En yüksek"),
+                                SaveSettings.QUALITY_MEDIUM to tr("Orta"),
+                                SaveSettings.QUALITY_LOW to tr("Düşük")
+                            ).forEach { (value, label) ->
+                                Pill(
+                                    text = label,
+                                    selected = settings.quality == value,
+                                    onClick = { vm.updateSettings { it.copy(quality = value) } }
+                                )
+                            }
+                        }
                     }
                     DividerLine()
                     SettingRow(
@@ -91,7 +178,11 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Eşzamanlı indirme"), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Text(loc("${settings.concurrentDownloads} dosya", "${settings.concurrentDownloads} files"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                loc("${settings.concurrentDownloads} dosya", "${settings.concurrentDownloads} files"),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         Slider(
                             value = settings.concurrentDownloads.toFloat(),
@@ -101,131 +192,55 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
                         )
                     }
                     DividerLine()
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(loc("Kalite tercihi", "Quality preference"), fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                SaveSettings.QUALITY_BEST to tr("En yüksek"),
-                                SaveSettings.QUALITY_MEDIUM to tr("Orta"),
-                                SaveSettings.QUALITY_LOW to tr("Düşük")
-                            ).forEach { (value, label) ->
-                                Pill(text = label, selected = settings.quality == value, onClick = { vm.updateSettings { it.copy(quality = value) } })
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            tr("Kalite, ayrıştırıcının birden fazla varyant bulduğu içeriklerde (TikTok, video, YouTube) uygulanır."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    DividerLine()
-                    SettingRow(title = tr("Panoyu otomatik algıla"), subtitle = tr("Bağlantıyı yapıştırmayı öner")) {
-                        Switch(checked = settings.autoDetectClipboard, onCheckedChange = { v -> vm.updateSettings { it.copy(autoDetectClipboard = v) } })
-                    }
-                    DividerLine()
-                    SettingRow(title = tr("Orijinal dosya adını kullan"), subtitle = tr("Kapalıyken anlamlı ve benzersiz ad üretilir")) {
+                    SettingRow(
+                        title = tr("Orijinal dosya adını kullan"),
+                        subtitle = tr("Kapalıyken anlamlı ve benzersiz ad üretilir")
+                    ) {
                         Switch(checked = settings.saveOriginalName, onCheckedChange = { v -> vm.updateSettings { it.copy(saveOriginalName = v) } })
                     }
                     DividerLine()
-                    SettingRow(title = loc("Medya bilgilerini kaydet", "Save media info"), subtitle = tr("Açıklama ve bağlantı özeti saklanır")) {
+                    SettingRow(
+                        title = loc("Medya bilgilerini kaydet", "Save media info"),
+                        subtitle = tr("Açıklama ve bağlantı özeti saklanır")
+                    ) {
                         Switch(checked = settings.saveMetadata, onCheckedChange = { v -> vm.updateSettings { it.copy(saveMetadata = v) } })
                     }
                 }
             }
         }
 
+        // ---------------- Uygulama ----------------
+        item { SettingsSection(tr("Uygulama")) }
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text(tr("Gizlilik ve güvenlik"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
                     SettingRow(
-                        title = tr("Oturum şifreleme"),
-                        subtitle = when {
-                            !vm.sessionStore.isEncryptionAvailable ->
-                                tr("Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli")
-                            vm.sessionStore.hasSession("instagram") || vm.sessionStore.hasSession("tiktok") ||
-                                vm.sessionStore.hasSession("twitter") || vm.sessionStore.hasSession("facebook") ->
-                                tr("Android Keystore ile şifreli saklama")
-                            else -> tr("Oturum bağlandığında etkinleşir")
-                        }
+                        title = tr("Panoyu otomatik algıla"),
+                        subtitle = tr("Bağlantıyı yapıştırmayı öner")
                     ) {
-                        val encOk = vm.sessionStore.isEncryptionAvailable
-                        Text(
-                            if (encOk) loc("Etkin", "Enabled") else "Kullanılamıyor",
-                            color = if (encOk) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Switch(checked = settings.autoDetectClipboard, onCheckedChange = { v -> vm.updateSettings { it.copy(autoDetectClipboard = v) } })
                     }
                     DividerLine()
                     SettingRow(
-                        title = tr("Tüm oturumları sil"),
-                        subtitle = tr("Bağlı hesapların çerezleri kaldırılır")
+                        title = loc("Paylaşımdan otomatik indir", "Auto-download from share"),
+                        subtitle = loc("Paylaş menüsünden açıldığında tüm medyayı hemen indir", "Download all media right away when opened from Share")
                     ) {
-                        TextButton(onClick = { confirmClearSessions = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
-                    }
-                    DividerLine()
-                    SettingRow(
-                        title = tr("Geçmişi temizle"),
-                        subtitle = tr("çözülen bağlantı kayıtları silinir")
-                    ) {
-                        TextButton(onClick = { confirmClearHistory = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        tr("Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifreli olarak tutulur ve hiçbir sunucuya gönderilmez."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        item {
-            RoundedCard(contentPadding = PaddingValues(14.dp)) {
-                Column {
-                    Text(loc("Güncelleme", "Update"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        tr("Yeni sürüm yalnızca resmi GitHub Releases'ten (makaydestek/Makay-Save) indirilir; kurulumdan önce SHA-256, paket adı ve imza doğrulanır."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    PrimaryButton(
-                        text = when {
-                            updateState?.checking == true -> tr("Kontrol ediliyor…")
-                            updateState?.downloading == true -> tr("İndiriliyor…")
-                            else -> tr("Güncelleme kontrol et")
-                        },
-                        icon = AppIcons.Refresh,
-                        enabled = updateVm != null && updateState?.checking != true && updateState?.downloading != true,
-                        onClick = { updateVm?.checkManual() }
-                    )
-                    val msg = updateState?.statusMessage ?: updateState?.error
-                    if (!msg.isNullOrBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            msg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (updateState?.error != null) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        Switch(
+                            checked = settings.autoDownloadOnShare,
+                            onCheckedChange = { v -> vm.updateSettings { it.copy(autoDownloadOnShare = v) } }
                         )
                     }
                 }
             }
         }
+        item { NotificationPermissionCard(context) }
 
-
-
+        // ---------------- Gizlilik ve Güvenlik ----------------
+        item { SettingsSection(tr("Gizlilik ve güvenlik")) }
         item {
             RoundedCard(contentPadding = PaddingValues(14.dp)) {
                 Column {
-                    Text(loc("Güvenlik", "Security"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    val lockMgr = remember { com.makay.save.security.AppLockManager(lockContext) }
+                    val lockMgr = remember { com.makay.save.security.AppLockManager(context) }
                     var pinEnabled by remember { mutableStateOf(lockMgr.isPinEnabled()) }
                     var pinDialog by remember { mutableStateOf(false) }
                     SettingRow(
@@ -259,7 +274,11 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
                             title = { Text(loc("PIN belirle", "Set PIN")) },
                             text = {
                                 Column {
-                                    Text(loc("En az 4 haneli bir PIN girin. PIN cihazda şifreli saklanır.", "Enter a PIN of at least 4 digits. The PIN is stored encrypted on device."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        loc("En az 4 haneli bir PIN girin. PIN cihazda şifreli saklanır.", "Enter a PIN of at least 4 digits. The PIN is stored encrypted on device."),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     Spacer(Modifier.height(8.dp))
                                     OutlinedTextField(
                                         value = pin,
@@ -285,116 +304,143 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
                             dismissButton = { TextButton(onClick = { pinDialog = false }) { Text(loc("İptal", "Cancel")) } }
                         )
                     }
-                }
-            }
-        }
-
-        item {
-            RoundedCard(contentPadding = PaddingValues(14.dp)) {
-                Column {
-                    Text(loc("Uygulama", "App"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    SettingRow(
-                        title = loc("Paylaşımdan otomatik indir", "Auto-download from share"),
-                        subtitle = loc("Paylaş menüsünden açıldığında tüm medyayı hemen indir", "Download all media right away when opened from Share")
-                    ) {
-                        Switch(
-                            checked = settings.autoDownloadOnShare,
-                            onCheckedChange = { v -> vm.updateSettings { it.copy(autoDownloadOnShare = v) } }
-                        )
-                    }
                     DividerLine()
                     SettingRow(
-                        title = loc("Tema", "Theme"),
-                        subtitle = loc("Sistem, açık veya koyu görünüm", "System, light or dark appearance")
-                    ) {
-                        val themeLabels = mapOf(
-                            SaveSettings.THEME_SYSTEM to loc("Sistem", "System"),
-                            SaveSettings.THEME_LIGHT to loc("Açık", "Light"),
-                            SaveSettings.THEME_DARK to loc("Koyu", "Dark")
-                        )
-                        SaveSettings.themeOptions.forEach { mode ->
-                            Pill(
-                                text = themeLabels[mode] ?: mode,
-                                selected = settings.themeMode == mode,
-                                onClick = { vm.updateSettings { it.copy(themeMode = mode) } }
-                            )
+                        title = tr("Oturum şifreleme"),
+                        subtitle = when {
+                            !vm.sessionStore.isEncryptionAvailable ->
+                                tr("Şifreli depo kullanılamıyor — oturum çerezleri diske yazılmaz, yalnızca bu oturumluk geçerli")
+                            vm.sessionStore.hasSession("instagram") || vm.sessionStore.hasSession("tiktok") ||
+                                vm.sessionStore.hasSession("twitter") || vm.sessionStore.hasSession("facebook") ->
+                                tr("Android Keystore ile şifreli saklama")
+                            else -> tr("Oturum bağlandığında etkinleşir")
                         }
-                    }
-                    DividerLine()
-                    SettingRow(
-                        title = tr("Dil"),
-                        subtitle = loc("Arayüz dili; değişiklik hemen uygulanır", "Interface language; applied immediately")
                     ) {
-                        val ctx = lockContext
-                        val effective = com.makay.save.util.Lang.current() ?: if (com.makay.save.util.Lang.isEnglish(ctx)) com.makay.save.util.Lang.Lang.EN else com.makay.save.util.Lang.Lang.TR
-                        com.makay.save.util.Lang.Lang.entries.forEach { lang ->
-                            Pill(
-                                text = lang.display,
-                                selected = effective == lang,
-                                onClick = {
-                                    com.makay.save.util.Lang.set(ctx, lang)
-                                    restartForLanguage(ctx)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            NotificationPermissionCard(context)
-        }
-
-        item {
-            RoundedCard(contentPadding = PaddingValues(14.dp), onClick = { onOpenLegal?.invoke() }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(loc("Kullanım koşulları ve gizlilik", "Terms of use & privacy"), fontWeight = FontWeight.SemiBold)
-                        Text(loc("Platform bağımsızlığı, lisanslar, gizlilik", "Platform independence, licenses, privacy"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        item {
-            RoundedCard(
-                contentPadding = PaddingValues(14.dp),
-                onClick = { showDiagDialog = true }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(loc("Teşhis ve hata raporu", "Diagnostics & error report"), fontWeight = FontWeight.SemiBold)
+                        val encOk = vm.sessionStore.isEncryptionAvailable
                         Text(
-                            loc("Oturum, son çözümleme ve günlükleri görüntüle / paylaş (çerezler ve kişisel veriler hariç)", "View / share sessions, last resolve and logs (cookies and personal data excluded)"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            if (encOk) loc("Etkin", "Enabled") else "Kullanılamıyor",
+                            color = if (encOk) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                    Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        item {
-            RoundedCard(contentPadding = PaddingValues(14.dp)) {
-                Column {
-                    Text(tr("Hakkında"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    DividerLine()
+                    SettingRow(
+                        title = tr("Tüm oturumları sil"),
+                        subtitle = tr("Bağlı hesapların çerezleri kaldırılır")
+                    ) {
+                        TextButton(onClick = { confirmClearSessions = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
+                    }
+                    DividerLine()
+                    SettingRow(
+                        title = tr("Geçmişi temizle"),
+                        subtitle = tr("çözülen bağlantı kayıtları silinir")
+                    ) {
+                        TextButton(onClick = { confirmClearHistory = true }) { Text(loc("Sil", "Delete"), color = MaterialTheme.colorScheme.error) }
+                    }
                     Spacer(Modifier.height(4.dp))
-                    Text(loc("MakaySave · Sürüm ${BuildConfig.VERSION_NAME}", "MakaySave · Version ${BuildConfig.VERSION_NAME}"), style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
                     Text(
-                        tr("MakaySave; Instagram, TikTok, Facebook, X (Twitter), YouTube, Pinterest, Threads, Reddit, LinkedIn, Snapchat ve diğer sosyal medya platformlarına bağlı değildir. Yalnızca kendi hesabınızdaki ve telif hakkına saygı gösterdiğiniz içerikleri indirin. İçerikleri nasıl kullandığınızdan geliştirici sorumlu değildir."),
+                        tr("Giriş bilgileriniz uygulamada saklanmaz. Oturum çerezleri yalnızca cihazınızda, Android Keystore ile şifreli olarak tutulur ve hiçbir sunucuya gönderilmez."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        }
+
+        // ---------------- Güncelleme (MakayCleaner ile aynı düzen) ----------------
+        item { SettingsSection(loc("Güncelleme", "Update")) }
+        item {
+            Button(
+                onClick = { updateVm?.checkManual() },
+                enabled = updateVm != null && updateState?.checking != true && updateState?.downloading != true,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF1565C0),
+                    contentColor = Color.White
+                )
+            ) {
+                Text(
+                    when {
+                        updateState?.checking == true -> tr("Kontrol ediliyor…")
+                        updateState?.downloading == true -> tr("İndiriliyor…")
+                        else -> "🔄 " + tr("Güncelleme kontrol et")
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            val msg = updateState?.statusMessage ?: updateState?.error
+            if (!msg.isNullOrBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (updateState?.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // ---------------- Hakkında (MakayCleaner ile aynı düzen) ----------------
+        item { SettingsSection("ℹ️ " + loc("Hakkında", "About")) }
+        item {
+            RoundedCard(contentPadding = PaddingValues(16.dp)) {
+                Column {
+                    Text(
+                        "MakaySave",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        tr("Gizli tarayıcı girişi platformların kendi resmi web arayüzünü kullanır. Platform arayüzleri değiştiğinde ayrıştırma davranışı etkilenebilir; uygulama bu durumda gizli tarayıcı üzerinden medyayı toplamaya devam eder."),
+                        loc("Sürüm: ${BuildConfig.VERSION_NAME}", "Version: ${BuildConfig.VERSION_NAME}"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        loc("Geliştirici", "Developer"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        loc(
+                            "Bu uygulamanın tasarımı ve geliştirmesi Murat AKAY tarafından yapılmıştır.",
+                            "This app was designed and developed by Murat AKAY."
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        loc(
+                            "© 2026 Tüm hakları saklıdır. Sideload / yerel dağıtım için hazırlanmıştır.",
+                            "© 2026 All rights reserved. Prepared for sideload / local distribution."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        item {
+            RoundedCard(contentPadding = PaddingValues(14.dp)) {
+                Column {
+                    SettingsNavRow(
+                        title = loc("Kullanım koşulları ve gizlilik", "Terms of use & privacy"),
+                        subtitle = loc("Platform bağımsızlığı, lisanslar, gizlilik", "Platform independence, licenses, privacy"),
+                        onClick = { onOpenLegal?.invoke() }
+                    )
+                    DividerLine()
+                    SettingsNavRow(
+                        title = loc("Teşhis ve hata raporu", "Diagnostics & error report"),
+                        subtitle = loc("Oturum, son çözümleme ve günlükleri görüntüle / paylaş (çerezler ve kişisel veriler hariç)", "View / share sessions, last resolve and logs (cookies and personal data excluded)"),
+                        onClick = { showDiagDialog = true }
                     )
                 }
             }
@@ -477,20 +523,42 @@ fun SettingsScreen(vm: SaveViewModel, onOpenLegal: (() -> Unit)? = null, onBack:
     }
 }
 
+/** MakayCleaner ile aynı bölüm başlığı (büyük, kalın). */
+@Composable
+private fun SettingsSection(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 6.dp)
+    )
+}
+
+/** Tıklanabilir ayar satırı (→ oklu). */
+@Composable
+private fun SettingsNavRow(title: String, subtitle: String?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("→", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 private fun DividerLine() {
-    androidx.compose.material3.HorizontalDivider(
+    HorizontalDivider(
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.surfaceVariant
     )
 }
-
-/** Ayarlar satırı tıklanabilirliği için küçük sarmalayıcı. */
-private fun Modifier.androidxClickable(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
-
-
-
-
 
 /** Android 13+ bildirim izni reddedildiyse ayarlara yönlendiren kart. */
 @Composable

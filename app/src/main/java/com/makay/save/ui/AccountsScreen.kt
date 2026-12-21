@@ -32,15 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import com.makay.save.data.model.SocialPlatform
 import com.makay.save.util.FormatUtils
-import com.makay.save.util.LinkUtils
 
 /**
  * Hesaplar sekmesi: platform başına hesap bağlama (gizli WebView girişi),
@@ -61,7 +56,6 @@ fun AccountsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     var confirmDisconnect by remember { mutableStateOf<SocialPlatform?>(null) }
     var confirmClearAll by remember { mutableStateOf(false) }
-    var profileUrl by remember { mutableStateOf("") }
 
     // Sekmeye her dönüşte oturum durumunu tazele (giriş sonrası 'Bağlı' hemen yansısın)
     LaunchedEffect(Unit) { vm.refreshSessions() }
@@ -77,44 +71,6 @@ fun AccountsScreen(
                 tr("Kendi hesabınızla giriş yapın; gizli tarayıcı oturumu cihazda şifreli saklanır."),
                 onBack = onBack
             )
-        }
-
-        item {
-            RoundedCard(contentPadding = PaddingValues(14.dp)) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("🔗", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("Bağlantı ile profil aç"), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                tr("Herkese açık bir profil/gönderi bağlantısını gizli tarayıcıda aç, medyayı topla."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = profileUrl,
-                        onValueChange = { profileUrl = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(tr("instagram.com/kullaniciadi veya tiktok.com/@kullanici")) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    PrimaryButton(
-                        text = tr("Gizli tarayıcıda aç"),
-                        enabled = profileUrl.isNotBlank(),
-                        onClick = {
-                            val url = LinkUtils.extractFirstUrl(profileUrl) ?: profileUrl.trim()
-                            if (url.startsWith("http")) onOpenWebBrowse(url)
-                        }
-                    )
-                }
-            }
         }
 
         items(SocialPlatform.loginPlatforms) { platform ->
