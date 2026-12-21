@@ -378,9 +378,15 @@ internal object TikTokParser {
         }
 
         if (items.isEmpty()) {
-            JsonWalker.parse(html)?.let { root2 ->
-                JsonWalker.findAllObjects(root2, limit = 400) { o -> o.has("video") || o.has("playAddr") || o.has("imagePost") }.forEach { o ->
+            // Tüm JSON bloklarını tara (yedek): itemStruct benzeri video/imagePost nesneleri
+            val seen = HashSet<String>()
+            jsonObjects.forEach { obj ->
+                JsonWalker.findAllObjects(obj, limit = 400) { o ->
+                    o.has("video") || o.has("playAddr") || o.has("imagePost")
+                }.forEach { o ->
+                    val before = items.size
                     extractItem(o, link, quality, items)
+                    if (items.size > before) seen.add(o.toString().hashCode().toString())
                 }
             }
         }
@@ -444,9 +450,14 @@ internal object TikTokParser {
             if (img.isJsonObject) {
                 val io = img.asJsonObject
                 val imageUrls = JsonWalker.arrayOf(io, "imageURL")
-                val url = imageUrls?.let { arr ->
+                val urlObj = io.get("imageURL")?.takeIf { it.isJsonObject }?.asJsonObject
+                val urlList = JsonWalker.arrayOf(urlObj, "urlList")
+                val url = urlList?.let { arr ->
                     JsonWalker.listOf(arr).mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }.lastOrNull()
-                } ?: JsonWalker.firstString(io, listOf("imageURL", "url"))
+                } ?: imageUrls?.let { arr ->
+                    JsonWalker.listOf(arr).mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }.lastOrNull()
+                } ?: urlObj?.let { JsonWalker.firstString(it, listOf("url", "uri")) }
+                    ?: JsonWalker.firstString(io, listOf("imageURL", "url"))
                 if (url != null) {
                     out.add(
                         MediaItem(
@@ -512,12 +523,29 @@ internal object FacebookParser {
             )
         }
 
-        val ogImage = metaContent(html, "og:image")
+        val ogImage = metaContent(html, "og:image")?.let { ScraperRepository.unescapeJsonString(it) }
         val imageRegex = Regex("\"https:[^\"]*(?:fbcdn)[^\"]*\\.(?:jpg|jpeg|png|webp)[^\"]*\"")
-        val cdnImages = imageRegex.findAll(html)
+        fun isFacebookJunk(u: String): Boolean {
+            val l = u.lowercase()
+            return l.contains("emoji") || l.contains("rsrc.php") || l.contains("s40x40") ||
+                l.contains("s160x160") || l.contains("p64x64") || l.contains("p32x32") ||
+                l.contains("cdpprofile") || l.contains("profile_pic") || l.contains("t39.30808-1/") ||
+                l.contains("safe_image") || l.contains("external-preview") ||
+                l.contains("s200x200") || l.contains("s320x320") || l.contains("s480x480")
+        }
+        // JSON içindeki gerçek gönderi fotoğrafları (photo_image.url / image.uri / attachments)
+        val jsonPhotoRegexes = listOf(
+            Regex("\"photo_image\"\\s*:\\s*\\{[^{}]*?\"url\"\\s*:\\s*\"(https:[^\"]+)\"") ,
+            Regex("\"image\"\\s*:\\s*\\{[^{}]*?\"uri\"\\s*:\\s*\"(https:[^\"]+)\"")
+        )
+        val jsonPhotos = jsonPhotoRegexes.flatMap { rx ->
+            rx.findAll(html).map { ScraperRepository.unescapeJsonString(it.groupValues[1]) }.toList()
+        }.filter { it.startsWith("http") && !isFacebookJunk(it) }
+        val cdnImages = (jsonPhotos + imageRegex.findAll(html)
             .map { ScraperRepository.unescapeJsonString(it.value.trim('"')) }
+            .toList())
             .distinct()
-            .filter { !it.contains("emoji") && !it.contains("rsrc.php") }
+            .filter { !isFacebookJunk(it) }
             .take(8).toList()
 
         if (items.isEmpty()) {
@@ -581,7 +609,38 @@ internal object TwitterParser {
         val jsonObjects = JsonWalker.allJsonObjects(html)
         val variantList = mutableListOf<MediaVariant>()
         val tweetIds = mutableListOf<String>()
+        val seenPhotos = HashSet<String>()
+
+        fun addPhoto(rawUrl: String, w: Int?, h: Int?, type: MediaType = MediaType.PHOTO) {
+            if (!rawUrl.contains("pbs.twimg.com/media")) return
+            val full = if (rawUrl.contains("?")) {
+                rawUrl.substringBefore("?").replace(Regex("name=\\w+"), "name=large") + "?name=large"
+            } else "$rawUrl?name=large"
+            if (!seenPhotos.add(full)) return
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.TWITTER.id}_photo_${full.hashCode()}",
+                    platform = SocialPlatform.TWITTER,
+                    type = type,
+                    url = full,
+                    thumbnailUrl = rawUrl,
+                    caption = desc,
+                    username = username,
+                    shortcode = tweetIds.lastOrNull() ?: link.shortcode,
+                    permalink = link.url,
+                    width = w,
+                    height = h
+                )
+            )
+        }
+
+        fun resolutionOf(url: String): Pair<Int, Int>? {
+            val m = Regex("/(\\d+)x(\\d+)/").find(url) ?: return null
+            return m.groupValues[1].toIntOrNull()?.let { w -> m.groupValues[2].toIntOrNull()?.let { h -> w to h } }
+        }
+
         jsonObjects.forEach { obj ->
+            // Video varyantları (bitrate + çözünürlük)
             JsonWalker.findAllObjects(obj, limit = 400) { o -> o.has("video_info") && o.get("video_info")?.isJsonObject == true }.forEach { nested ->
                 JsonWalker.firstString(nested, listOf("id", "rest_id"))?.let { if (it !in tweetIds) tweetIds.add(it) }
                 JsonWalker.arrayOf(nested.getAsJsonObject("video_info"), "variants")?.forEach { v ->
@@ -590,54 +649,47 @@ internal object TwitterParser {
                         val u = JsonWalker.firstString(vo, listOf("url")) ?: return@forEach
                         val ct = JsonWalker.firstString(vo, listOf("content_type")) ?: ""
                         if (ct.contains("mp4") && !ct.contains("mpegurl")) {
-                            variantList.add(MediaVariant(url = u, type = MediaType.VIDEO, quality = ct.substringAfter("video/")))
-                        }
-                    }
-                }
-            }
-            // medya_photo deseni
-            JsonWalker.findAllObjects(obj) { o -> o.has("media_photo") || o.has("picture") }.forEach { nested ->
-                JsonWalker.findAllObjects(nested, limit = 400) { o ->
-                    o.has("original_info") || (o.has("media_url_https"))
-                }.forEach { p ->
-                    val u = JsonWalker.firstString(p, listOf("media_url_https", "url"))
-                    if (u != null && u.contains("pbs.twimg.com/media")) {
-                        val full = if (u.contains("?")) u.substringBefore("?").replace(Regex("name=\\w+"), "name=large") else "$u?name=large"
-                        val w = JsonWalker.firstInt(p.get("original_info"), listOf("width"))
-                        val h = JsonWalker.firstInt(p.get("original_info"), listOf("height"))
-                        if (variantList.none { it.url == full }) {
-                            // Fotoğrafları varyant listesinin sonuna eklemek yerine ayrı öğe olarak ekle
-                            items.add(
-                                MediaItem(
-                                    id = "${SocialPlatform.TWITTER.id}_photo_${full.hashCode()}",
-                                    platform = SocialPlatform.TWITTER,
-                                    type = MediaType.PHOTO,
-                                    url = full,
-                                    thumbnailUrl = u,
-                                    caption = desc,
-                                    username = username,
-                                    shortcode = tweetIds.lastOrNull() ?: link.shortcode,
-                                    permalink = link.url,
-                                    width = w,
-                                    height = h
+                            val br = JsonWalker.firstLong(vo, listOf("bitrate"))
+                            val res = resolutionOf(u)
+                            variantList.add(
+                                MediaVariant(
+                                    url = u,
+                                    width = res?.first,
+                                    height = res?.second,
+                                    type = MediaType.VIDEO,
+                                    quality = if (br != null) "${br / 1000} kbps" else ct.substringAfter("video/"),
+                                    label = if (res != null) "${res.first}p" else ""
                                 )
                             )
                         }
                     }
                 }
             }
+            // Fotoğraflar: güncel X yükünde extended_entities.media[].type == "photo"
+            JsonWalker.findAllObjects(obj, limit = 600) { o ->
+                o.has("media_url_https") && o.get("type")?.takeIf { it.isJsonPrimitive }?.asString == "photo"
+            }.forEach { p ->
+                val u = JsonWalker.firstString(p, listOf("media_url_https")) ?: return@forEach
+                val info = p.get("original_info")?.takeIf { it.isJsonObject }?.asJsonObject
+                addPhoto(u, JsonWalker.firstInt(info, listOf("width")), JsonWalker.firstInt(info, listOf("height")))
+            }
+            // Eski/twitter.com biçimi: media_photo / picture + original_info
+            JsonWalker.findAllObjects(obj) { o -> o.has("media_photo") || o.has("picture") }.forEach { nested ->
+                JsonWalker.findAllObjects(nested, limit = 400) { o ->
+                    o.has("original_info") || (o.has("media_url_https"))
+                }.forEach { p ->
+                    val u = JsonWalker.firstString(p, listOf("media_url_https", "url")) ?: return@forEach
+                    val info = p.get("original_info")?.takeIf { it.isJsonObject }?.asJsonObject
+                    addPhoto(u, JsonWalker.firstInt(info, listOf("width")), JsonWalker.firstInt(info, listOf("height")))
+                }
+            }
         }
 
         var bestVideo: String? = null
-        if (variantList.isNotEmpty()) {
-            bestVideo = variantList.maxByOrNull { v ->
-                val u = v.url
-                when {
-                    u.contains("1280x720") || u.contains("1920x1080") || u.contains("1080x") || u.contains("high") -> 100
-                    u.contains("720x") -> 50
-                    else -> 1
-                }
-            }?.url
+        var bestScore = -1L
+        variantList.forEach { v ->
+            val score = ((v.width ?: 0).toLong() * 1000 + (v.height ?: 0)) * 100000 + (Regex("\\d+").find(v.quality)?.value?.toLongOrNull() ?: 0L)
+            if (score > bestScore) { bestScore = score; bestVideo = v.url }
         }
         if (bestVideo == null && ogVideo != null && ogVideo.contains(".mp4")) bestVideo = ogVideo
         if (bestVideo != null) {
@@ -653,7 +705,7 @@ internal object TwitterParser {
                     username = username,
                     shortcode = tweetIds.lastOrNull() ?: link.shortcode,
                     permalink = link.url,
-                    variants = variantList
+                    variants = variantList.distinctBy { it.url }
                 )
             )
         } else if (items.isEmpty() && ogImage != null) {
@@ -690,36 +742,55 @@ internal object YouTubeParser {
         val playability = Regex("\"playabilityStatus\"\\s*:\\s*\\{[^}]*\"status\"\\s*:\\s*\"([A-Z_]+)\"").find(html)?.groupValues?.getOrNull(1)
 
         val jsonObjects = JsonWalker.allJsonObjects(html)
-        val variants = mutableListOf<MediaVariant>()
+        val adaptiveVideo = mutableListOf<MediaVariant>()
+        val muxedVideo = mutableListOf<MediaVariant>()
         val audioVariants = mutableListOf<MediaVariant>()
 
-        fun addFormat(f: JsonObject) {
+        fun bitrateScore(v: MediaVariant): Long {
+            Regex("\\d+").find(v.quality)?.value?.toLongOrNull()?.let { return it }
+            return v.quality.length.toLong()
+        }
+
+        fun addFormat(f: JsonObject, fromProgressiveList: Boolean) {
             val mime = JsonWalker.firstString(f, listOf("mimeType")) ?: ""
             val url = JsonWalker.firstString(f, listOf("url")) ?: return
             val w = JsonWalker.firstInt(f, listOf("width"))
             val h = JsonWalker.firstInt(f, listOf("height"))
+            val bitrate = JsonWalker.firstLong(f, listOf("bitrate"))
             val label = JsonWalker.firstString(f, listOf("qualityLabel")) ?: mime.substringAfter('/').substringBefore(';')
             when {
-                mime.startsWith("video/") && !mime.contains("webm") ->
-                    variants.add(MediaVariant(url = url, width = w, height = h, type = MediaType.VIDEO, quality = label, label = label))
-                mime.startsWith("audio/") ->
-                    audioVariants.add(MediaVariant(url = url, type = MediaType.AUDIO, quality = label, label = label))
+                mime.startsWith("video/") && !mime.contains("webm") -> {
+                    val variant = MediaVariant(url = url, width = w, height = h, type = MediaType.VIDEO, quality = label, label = label)
+                    // "formats" listesi sesi de içeren (muxed) akışlardır; "adaptiveFormats" video-only'dir
+                    if (fromProgressiveList) muxedVideo.add(variant) else adaptiveVideo.add(variant)
+                }
+                mime.startsWith("audio/") && !mime.contains("webm") -> {
+                    val q = if (bitrate != null) "${bitrate / 1000} kbps" else label
+                    audioVariants.add(MediaVariant(url = url, type = MediaType.AUDIO, quality = q, label = label))
+                }
             }
         }
 
         jsonObjects.forEach { obj ->
             JsonWalker.findAllObjects(obj, limit = 400) { o -> o.has("adaptiveFormats") || o.has("formats") }.forEach { nested ->
-                JsonWalker.arrayOf(nested, "adaptiveFormats")?.forEach { if (it.isJsonObject) addFormat(it.asJsonObject) }
-                JsonWalker.arrayOf(nested, "formats")?.forEach { if (it.isJsonObject) addFormat(it.asJsonObject) }
+                JsonWalker.arrayOf(nested, "adaptiveFormats")?.forEach { if (it.isJsonObject) addFormat(it.asJsonObject, false) }
+                JsonWalker.arrayOf(nested, "formats")?.forEach { if (it.isJsonObject) addFormat(it.asJsonObject, true) }
             }
         }
 
-        if (variants.isNotEmpty()) {
-            val best = variants.maxByOrNull { v -> ((v.height ?: 0).toLong() * 1000 + (v.width ?: 0)) }
+        val adaptiveDistinct = adaptiveVideo.distinctBy { it.url }
+        val muxedDistinct = muxedVideo.distinctBy { it.url }
+        val videoPool = adaptiveDistinct.ifEmpty { muxedDistinct }
+        val bestAudio = audioVariants.distinctBy { it.url }.maxByOrNull { bitrateScore(it) }
+
+        if (videoPool.isNotEmpty()) {
+            val best = videoPool.maxByOrNull { v -> ((v.height ?: 0).toLong() * 1000 + (v.width ?: 0)) }
             if (best != null) {
+                // Adaptive (video-only) akış seçildiyse ses ayrı indirilip MediaMuxer ile birleştirilir
+                val needsMux = adaptiveDistinct.isNotEmpty() && bestAudio != null
                 items.add(
                     MediaItem(
-                        id = "${SocialPlatform.YOUTUBE.id}_${videoId}",
+                        id = "${SocialPlatform.YOUTUBE.id}_$videoId",
                         platform = SocialPlatform.YOUTUBE,
                         type = MediaType.VIDEO,
                         url = ParserHelpers.applyQuality(best.url, quality),
@@ -729,17 +800,18 @@ internal object YouTubeParser {
                         permalink = "https://www.youtube.com/watch?v=$videoId",
                         width = best.width,
                         height = best.height,
-                        variants = variants.distinctBy { it.url }
+                        variants = videoPool,
+                        audioUrl = if (needsMux) bestAudio?.url else null
                     )
                 )
             }
         }
         if (audioVariants.isNotEmpty()) {
-            val audio = audioVariants.maxByOrNull { it.quality.length }
+            val audio = audioVariants.maxByOrNull { bitrateScore(it) }
             if (audio != null) {
                 items.add(
                     MediaItem(
-                        id = "${SocialPlatform.YOUTUBE.id}_audio_${videoId}",
+                        id = "${SocialPlatform.YOUTUBE.id}_audio_$videoId",
                         platform = SocialPlatform.YOUTUBE,
                         type = MediaType.AUDIO,
                         url = audio.url,
@@ -785,8 +857,10 @@ internal object PinterestParser {
 
         val jsonUrl = Regex("\"(?:url|video_url)\"\\s*:\\s*\"(https:[^\"]+\\.(?:mp4|m3u8)[^\"]*)\"").findAll(html)
             .map { ScraperRepository.unescapeJsonString(it.groupValues[1]) }.distinct().toList()
-        val videoUrl = ogVideo ?: jsonUrl.firstOrNull()
-        if (videoUrl != null && !videoUrl.contains("m3u8")) {
+        // HLS (m3u8) de desteklenir (indirme motoru segmentleri birleştirir); mp4 varsa o tercih edilir
+        val mp4 = jsonUrl.firstOrNull { it.contains(".mp4") }
+        val videoUrl = listOfNotNull(mp4, ogVideo, jsonUrl.firstOrNull()).firstOrNull()
+        if (videoUrl != null) {
             items.add(
                 MediaItem(
                     id = "${SocialPlatform.PINTEREST.id}_${videoUrl.hashCode()}",
@@ -867,10 +941,10 @@ internal object RedditParser {
                     ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
                     ?: post.get("media")?.takeIf { it.isJsonObject }?.asJsonObject
                         ?.get("reddit_video")?.takeIf { it.isJsonObject }?.asJsonObject
-                // Doğrudan dosya (fallback_url) yoksa HLS listesi (hls_url) kullanılır;
-                // indirme motoru m3u8 segmentlerini birleştirip tek dosyaya kaydeder.
-                val videoUrl = JsonWalker.firstString(redditVideo, listOf("fallback_url"))
-                    ?: JsonWalker.firstString(redditVideo, listOf("hls_url"))
+                // Reddit HLS (hls_url) ses+video içerir; fallback_url ise video-only DASH akışıdır.
+                // Bu yüzden HLS öncelikli seçilir (indirme motoru m3u8 segmentlerini tek dosyaya birleştirir).
+                val videoUrl = JsonWalker.firstString(redditVideo, listOf("hls_url"))
+                    ?: JsonWalker.firstString(redditVideo, listOf("fallback_url"))
                 if (videoUrl != null) {
                     items.add(
                         MediaItem(

@@ -123,6 +123,27 @@ object ExtractionDiagnostics {
                 return ExtractionProblem.NOT_FOUND
             }
         }
+        if (platformId == "facebook") {
+            if (lower.contains("you must log in") || lower.contains("log in to continue") ||
+                lower.contains("loginform") || lower.contains("\"login_required\"") ||
+                lower.contains("content isn't available") || lower.contains("this content isn't available right now")) {
+                return ExtractionProblem.LOGIN_REQUIRED
+            }
+        }
+        if (platformId == "pinterest") {
+            if (lower.contains("login") && (lower.contains("signup") || lower.contains("continue with"))) {
+                return ExtractionProblem.LOGIN_REQUIRED
+            }
+        }
+        if (platformId == "threads" || platformId == "linkedin" || platformId == "snapchat") {
+            // Yalnızca güçlü giriş duvarı sinyalleri ("login" kelimesi scriptlerde sık geçer)
+            if (lower.contains("authwall") || lower.contains("loginform") ||
+                lower.contains("join now to see") || lower.contains("sign in to see") ||
+                lower.contains("log in to see") || lower.contains("accounts/login") ||
+                lower.contains("sign in to continue") || lower.contains("agree & join")) {
+                return ExtractionProblem.LOGIN_REQUIRED
+            }
+        }
         if (lower.contains("access denied") || lower.contains("you don't have permission") ||
             lower.contains("you do not have permission")) {
             return if (lower.contains("region") || lower.contains("country") || lower.contains("location")) {

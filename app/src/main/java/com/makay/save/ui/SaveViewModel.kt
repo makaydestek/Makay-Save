@@ -198,9 +198,10 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
                 result.items.isNotEmpty() -> null
                 needsWebLogin -> null
                 sessionLinked -> {
+                    val platformName = link.platform.displayName
                     val generic = com.makay.save.util.Lang.t(
-                        "Bağlantıdan medya alınamadı. Instagram bağlantısının herkese açık olduğundan emin olun ya da Teşhis raporunu paylaşın.",
-                        "Could not get media from the link. Make sure the Instagram post is public or share the diagnostics report.",
+                        "Bağlantıdan medya alınamadı. $platformName bağlantısının herkese açık olduğundan emin olun ya da Teşhis raporunu paylaşın.",
+                        "Could not get media from the link. Make sure the $platformName post is public or share the diagnostics report.",
                         getApplication()
                     )
                     val diag = Regex("""\[.*]""").find(result.errorMessage.orEmpty())?.value.orEmpty()

@@ -25,7 +25,9 @@ data class DownloadRecord(
     val completedAt: Long? = null,
     val retryCount: Int = 0,
     /** Çoklu (carousel/toplu) indirmede sıra numarası (1'den başlar); dosya adını benzersizleştirir. */
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    /** Video only akışlarda ayrı ses akışı URL'si; indirme sonrası MediaMuxer ile birleştirilir. */
+    val audioUrl: String? = null
 ) {
     val platform: SocialPlatform get() = SocialPlatform.fromId(platformId)
     val type: MediaType get() = MediaType.fromId(typeId)
@@ -52,7 +54,8 @@ data class DownloadRecord(
                 originalName = com.makay.save.worker.FileNaming.originalNameFromUrl(item.url),
                 progress = 0,
                 status = STATUS_QUEUED,
-                orderIndex = orderIndex
+                orderIndex = orderIndex,
+                audioUrl = item.audioUrl
             )
 
         fun newId(): String = java.util.UUID.randomUUID().toString()

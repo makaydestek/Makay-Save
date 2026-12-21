@@ -132,6 +132,15 @@ fun LinkResultScreen(
                         onClick = { onOpenWebBrowse(result.sourceUrl) }
                     )
                     Spacer(Modifier.height(8.dp))
+                    if (result.kind == com.makay.save.data.model.LinkKind.PROFILE) {
+                        SecondaryButton(
+                            text = loc("Profili tara (gönderileri listele)", "Scan profile (list posts)"),
+                            icon = AppIcons.Refresh,
+                            onClick = { onScanProfile(result.sourceUrl, result.platform.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     SecondaryButton(
                         text = tr("Hesap bağla"),
                         icon = AppIcons.Lock,
@@ -246,7 +255,15 @@ fun LinkResultScreen(
                                     ProfilePostCard(
                                         item = item,
                                         selected = item.id in state.selectedIds,
-                                        onClick = { onOpenWebBrowse(item.permalink ?: item.url) }
+                                        onClick = {
+                                        val target = item.permalink ?: item.url
+                                        if (result.platform == SocialPlatform.YOUTUBE) {
+                                            // Oynatma listesi/kanal öğesi doğrudan videoya çözülür
+                                            vm.analyze(target)
+                                        } else {
+                                            onOpenWebBrowse(target)
+                                        }
+                                    }
                                     )
                                 } else {
                                     MediaItemCard(

@@ -61,7 +61,9 @@ data class MediaItem(
     val height: Int? = null,
     val fileSize: Long? = null,
     val variants: List<MediaVariant> = emptyList(),
-    val isCarouselChild: Boolean = false
+    val isCarouselChild: Boolean = false,
+    /** Video only akışlarda ayrı ses akışı URL'si (indirmede video+ses birleştirilir). */
+    val audioUrl: String? = null
 ) {
     /** Bu öğe için indirilebilecek tüm varyantlar; ana URL her zaman ilk sıradadır. */
     val allVariants: List<MediaVariant>

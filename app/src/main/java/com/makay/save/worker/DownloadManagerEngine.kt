@@ -228,6 +228,10 @@ class DownloadManagerEngine private constructor(private val app: Application) {
                         downloadToPartial(activeRecord, partialStore) { read, total ->
                             onProgress(activeRecord, read, total)
                         }
+                        // 1b) Video-only akışsa ayrı ses akışını indirip MediaMuxer ile birleştir
+                        ensureMuxedAudio(activeRecord, partialStore) { read, total ->
+                            onProgress(activeRecord, read, total)
+                        }
                         // 2) Tamamlanan .part dosyasını MediaStore'a kaydet
                         val result = MediaStoreSaver.save(
                             context = app,
@@ -417,12 +421,71 @@ class DownloadManagerEngine private constructor(private val app: Application) {
         }
     }
 
+    /**
+     * Kayıtta ayrı ses akışı (audioUrl) varsa sesi indirir ve video .part dosyasıyla
+     * MediaMuxer kullanarak tek MP4'te birleştirir. Başarısız olursa video-only dosya korunur.
+     */
+    private fun ensureMuxedAudio(
+        record: DownloadRecord,
+        store: PartialDownloadStore,
+        onProgress: (Long, Long) -> Unit
+    ) {
+        val audioUrl = record.audioUrl?.takeIf { it.isNotBlank() } ?: return
+        if (record.type != MediaType.VIDEO) return
+        val videoPart = store.partFile(record.id)
+        if (!videoPart.isFile || videoPart.length() < 1024) return
+        val audioPart = java.io.File(videoPart.parentFile, record.id + ".audio.part")
+        val muxedPart = java.io.File(videoPart.parentFile, record.id + ".muxed.part")
+        try {
+            if (!audioPart.isFile || audioPart.length() < 1024) {
+                val req = mediaRequestBuilder(record, audioUrl).build()
+                val resp = openDownloadResponse(req)
+                resp.use { r ->
+                    if (!r.isSuccessful) {
+                        SoftErrorLogger.warn(TAG, "Ses akışı HTTP ${r.code}")
+                        return
+                    }
+                    val body = r.body ?: return
+                    audioPart.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                    body.byteStream().use { inp ->
+                        audioPart.outputStream().use { out -> inp.copyTo(out, 64 * 1024) }
+                    }
+                }
+            }
+            if (!audioPart.isFile || audioPart.length() < 1024) return
+            val ok = MediaMuxerHelper.mux(videoPart, audioPart, muxedPart)
+            if (ok && muxedPart.isFile && muxedPart.length() > 1024) {
+                // Muxed içeriği video .part dosyasına kopyala (renameTo mevcut hedefte güvenilmez)
+                runCatching {
+                    muxedPart.inputStream().use { inp ->
+                        videoPart.outputStream().use { out -> inp.copyTo(out, 64 * 1024) }
+                    }
+                }.onSuccess {
+                    SoftErrorLogger.debug(TAG, "Video+ses birleştirildi: ${videoPart.length()} bayt")
+                    onProgress(videoPart.length(), videoPart.length())
+                }.onFailure { e ->
+                    SoftErrorLogger.warn(TAG, "Birleştirilen dosya kopyalanamadı", e)
+                }
+            } else {
+                SoftErrorLogger.warn(TAG, "Video+ses birleştirilemedi; video tek başına kaydediliyor")
+            }
+        } catch (e: Exception) {
+            SoftErrorLogger.warn(TAG, "Ses birleştirme hatası", e)
+        } finally {
+            runCatching { if (muxedPart.exists()) muxedPart.delete() }
+            runCatching { if (audioPart.exists()) audioPart.delete() }
+        }
+    }
+
     /** Medya isteği için ortak başlıklar (UA, Referer, Instagram app id). */
     private fun mediaRequestBuilder(record: DownloadRecord, url: String = record.url): Request.Builder {
         val referer = record.permalink ?: record.sourceUrl ?: record.platform.webOrigin
+        val ua = if (record.platform == SocialPlatform.INSTAGRAM) {
+            Http.instagramUserAgent?.takeIf { it.isNotBlank() } ?: Http.MOBILE_UA
+        } else Http.MOBILE_UA
         return Request.Builder()
             .url(url)
-            .header("User-Agent", Http.MOBILE_UA)
+            .header("User-Agent", ua)
             .header("Accept", "*/*")
             .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
             .apply {

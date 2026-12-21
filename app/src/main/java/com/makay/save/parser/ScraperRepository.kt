@@ -39,7 +39,7 @@ class ScraperRepository {
             return resolveGeneric(link, quality)
         }
         return try {
-            when (link.platform) {
+            val result = when (link.platform) {
                 SocialPlatform.INSTAGRAM -> resolveInstagram(link, quality)
                 SocialPlatform.TIKTOK -> resolveTikTok(link, quality)
                 SocialPlatform.FACEBOOK -> resolveFacebook(link, quality)
@@ -52,6 +52,7 @@ class ScraperRepository {
                 SocialPlatform.SNAPCHAT -> resolveSnapchat(link, quality)
                 SocialPlatform.GENERIC -> resolveGeneric(link, quality)
             }
+            filterJunkItems(result)
         } catch (e: Exception) {
             SoftErrorLogger.warn("Scraper", "resolve(${link.platform}) hata", e)
             MediaExtractionResult(
@@ -63,6 +64,13 @@ class ScraperRepository {
                 errorMessage = e.message ?: "Ayrıştırma hatası"
             )
         }
+    }
+
+    /** Tüm platformlarda logo/ikon/avatar gibi medya olmayan URL'leri ayıklar. */
+    private fun filterJunkItems(result: MediaExtractionResult): MediaExtractionResult {
+        if (result.items.isEmpty()) return result
+        val filtered = result.items.filter { !isJunkMediaUrl(it.url) }
+        return if (filtered.size == result.items.size) result else result.copy(items = filtered)
     }
 
     /**
@@ -167,9 +175,10 @@ class ScraperRepository {
 
     private fun fetchText(url: String, platformId: String? = null): String? {
         val client = if (platformId != null) Http.authedClient else Http.client
+        val ua = if (platformId == "reddit") Http.MOBILE_UA else Http.DESKTOP_UA
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", Http.DESKTOP_UA)
+            .header("User-Agent", ua)
             .header("Accept", "application/json,text/plain,*/*")
             .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
             .build()
@@ -439,9 +448,12 @@ class ScraperRepository {
     // ---------------------------------------------------------------------
 
     private fun resolveYouTube(link: ParsedLink, quality: String): MediaExtractionResult {
-        // Oynatma listesi (playlist?list=...) → video bağlantıları listesi
+        // Oynatma listesi (playlist?list=...) veya kanal/profil (@handle, /channel/...) → video listesi
         if (link.kind == LinkKind.PROFILE && link.url.contains("list=")) {
             return resolveYouTubePlaylist(link)
+        }
+        if (link.kind == LinkKind.PROFILE) {
+            return resolveYouTubeChannel(link)
         }
         val videoId = link.shortcode ?: run {
             val uri = runCatching { java.net.URI(link.url) }.getOrNull()
@@ -497,6 +509,46 @@ class ScraperRepository {
         )
     }
 
+    /** YouTube kanal/@handle sayfasını video bağlantıları listesine çevirir. */
+    private fun resolveYouTubeChannel(link: ParsedLink): MediaExtractionResult {
+        val html = fetchHtml(link.url, mobile = false, platformId = "youtube")
+            ?: return failure(link, platform = SocialPlatform.YOUTUBE, platformId = "youtube")
+        val ids = Regex("\"videoId\"\\s*:\\s*\"([A-Za-z0-9_-]{11})\"")
+            .findAll(html).map { it.groupValues[1] }.distinct().take(100).toList()
+        val items = ids.map { id ->
+            MediaItem(
+                id = "youtube_ch_$id",
+                platform = SocialPlatform.YOUTUBE,
+                type = MediaType.VIDEO,
+                url = "https://www.youtube.com/watch?v=$id",
+                thumbnailUrl = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                caption = null,
+                username = link.username,
+                shortcode = id,
+                permalink = "https://www.youtube.com/watch?v=$id"
+            )
+        }
+        if (items.isEmpty()) {
+            return MediaExtractionResult(
+                sourceUrl = link.url,
+                platform = SocialPlatform.YOUTUBE,
+                kind = LinkKind.PROFILE,
+                items = emptyList(),
+                username = link.username,
+                errorMessage = "Kanalda video bulunamadı",
+                problemCode = ExtractionProblem.NOT_FOUND.name
+            )
+        }
+        return MediaExtractionResult(
+            sourceUrl = link.url,
+            platform = SocialPlatform.YOUTUBE,
+            kind = LinkKind.PROFILE,
+            items = items,
+            username = link.username,
+            caption = null
+        )
+    }
+
     // ---------------------------------------------------------------------
     // Pinterest
     // ---------------------------------------------------------------------
@@ -525,7 +577,11 @@ class ScraperRepository {
     private fun resolveThreads(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "threads")
             ?: return failure(link, platform = SocialPlatform.THREADS, platformId = "threads")
-        val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.THREADS)
+        // Threads, Instagram benzeri gömülü JSON (image_versions2 / video_versions / carousel_media) kullanır
+        val jsonItems = runCatching { InstagramParser.parse(html, link, quality) }.getOrNull().orEmpty()
+            .filter { !isJunkMediaUrl(it.url) }
+            .map { it.copy(platform = SocialPlatform.THREADS) }
+        val items = if (jsonItems.isNotEmpty()) jsonItems else GenericMetaParser.parse(html, link, quality, SocialPlatform.THREADS)
         if (items.isEmpty()) return failure(link, platform = SocialPlatform.THREADS, platformId = "threads", html = html)
         return MediaExtractionResult(link.url, SocialPlatform.THREADS, link.kind, items, link.username, items.firstOrNull()?.caption)
     }

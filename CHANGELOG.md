@@ -3,6 +3,45 @@
 Tüm önemli değişiklikler bu dosyada sürüm bazında listelenir.
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: SemVer (`VERSION.txt`).
 
+## [1.0.32] - 2026-12-21
+
+### Düzeltilen — platform analiz raporundaki sorunlar
+- **K1 — YouTube sessiz video**: `adaptiveFormats` video-only akışları artık **ayrı ses akışıyla
+  birleştiriliyor** (`MediaMuxerHelper`, MediaMuxer ile yeniden kodlama yapmadan MP4 mux). En
+  yüksek çözünürlüklü video + en yüksek bitrate'li ses seçilir; `formats` (muxed) varsa ses
+  zaten videoda olduğu için mux atlanır. Ses seçimi etiket uzunluğu yerine gerçek **bitrate**'e
+  göre yapılır (O4).
+- **K2 — Reddit sessiz video**: `hls_url` (ses+video) artık `fallback_url` (video-only DASH)
+  önünde tercih edilir; HLS segmentleri motor tarafından tek dosyada birleştirilir.
+- **K3 — Yanıltıcı hata metni**: Oturum bağlıyken medya bulunamazsa gösterilen mesaj artık
+  platforma göre ("TikTok bağlantısının…", "X bağlantısının…") yazılır (Instagram'a özel değil).
+- **Y1 / O5 — X (Twitter) çoklu fotoğraf & video kalitesi**: Fotoğraflar güncel
+  `extended_entities.media[type=photo]` yükünden tümüyle çıkarılır (video kapak görselleri
+  fotoğraf sanılmaz); video seçimi çözünürlük × bitrate'e göre yapılır.
+- **Y2 — Facebook fotoğrafları**: JSON içindeki gerçek gönderi fotoğrafları
+  (`photo_image.url`, `image.uri`) çıkarılır; profil/avatar/küçük önizleme URL'leri
+  (`s40x40`, `s160x160`, `CdpProfile`, `t39.30808-1/` …) elenir.
+- **Y3 — TikTok yedek ayrıştırıcı**: İlk JSON uymazsa HTML'i JSON sanmak yerine tüm JSON
+  blokları taranır (**O7**: `imageURL.urlList` içinden en yüksek çözünürlük seçilir).
+- **Y4 / D1 — Giriş duvarı teşhisi**: Facebook, Pinterest, Threads, LinkedIn, Snapchat için
+  giriş gerektiren sayfalar artık `LOGIN_REQUIRED` olarak sınıflandırılır (önceki: "medya
+  bulunamadı").
+- **Y5 / D2 — YouTube kanal & oynatma listesi**: `/@handle`, `/channel/...` bağlantıları video
+  listesine çözülür; oynatma listesi/kanal öğesine tıklamak gizli tarayıcı yerine videoyu
+  doğrudan çözer.
+- **Y6 — Profil tarama erişimi**: Boş sonuç dönen profil bağlantılarında "Profili tara" düğmesi
+  gösterilir.
+- **O1 — Pinterest**: HLS (m3u8) video artık atılmaz (motor birleştirir); mp4 varsa tercih edilir.
+- **O3 — Threads**: `og:` meta yanında Instagram benzeri gömülü JSON (`image_versions2`,
+  `video_versions`, `carousel_media`) ayrıştırılır.
+- **O6 — Reddit `.json`**: İstek mobil UA ile yapılır (anonim 403 riski azaltıldı).
+- **O8 / O9**: Logo/ikon/avatar filtresi artık tüm platformlarda uygulanır; Instagram indirme
+  istekleri giriş UA'sıyla yapılır.
+
+### Testler
+- `PlatformFixesTest` eklendi (YouTube video+ses mux seçimi, progressive mux yok, X 4 foto,
+  Pinterest mp4/HLS seçimi, muxer eksik dosya reddi) — toplam **210 birim testi**.
+
 ## [1.0.31] - 2026-12-20
 
 ### Düzeltilen

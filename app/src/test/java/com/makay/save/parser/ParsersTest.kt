@@ -183,7 +183,8 @@ class ParsersTest {
         }}]}}]
         """.trimIndent()
         val result = RedditParser.parse(json, link("https://www.reddit.com/r/test/comments/abc/title/"), "best")
-        assertTrue(result.any { it.type == MediaType.VIDEO && it.url.contains("DASH_720.mp4") })
+        // HLS (ses+video) önceliklidir; fallback_url yalnızca HLS yoksa kullanılır
+        assertTrue(result.any { it.type == MediaType.VIDEO && it.url.contains("HLS.m3u8") })
         assertTrue(result.any { it.type == MediaType.PHOTO })
     }
 
