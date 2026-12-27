@@ -2,6 +2,7 @@ package com.makay.save.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +97,19 @@ fun WebLoginScreen(
         if (diagEvents.size >= 40) diagEvents.removeAt(0)
         diagEvents.add(line)
         SoftErrorLogger.debug("WebLogin", msg)
+    }
+
+    // Ekran kaydı ve ekran görüntüsü koruması: giriş ekranında FLAG_SECURE etkinleştirilir
+    val activity = context as? android.app.Activity
+    DisposableEffect(activity) {
+        if (activity != null) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (activity != null) {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
     }
     var uaIndex by remember { mutableStateOf(0) }
     var softwareTried by remember { mutableStateOf(false) }

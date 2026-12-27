@@ -611,7 +611,7 @@ class ScraperRepository {
     private fun resolveLinkedIn(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "linkedin")
             ?: return failure(link, platform = SocialPlatform.LINKEDIN, platformId = "linkedin")
-        val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.LINKEDIN)
+        val items = LinkedInParser.parse(html, link, quality)
         if (items.isEmpty()) return failure(link, platform = SocialPlatform.LINKEDIN, platformId = "linkedin", html = html)
         return MediaExtractionResult(link.url, SocialPlatform.LINKEDIN, link.kind, items, link.username, items.firstOrNull()?.caption)
     }
@@ -619,7 +619,7 @@ class ScraperRepository {
     private fun resolveSnapchat(link: ParsedLink, quality: String): MediaExtractionResult {
         val html = fetchHtml(link.url, platformId = "snapchat")
             ?: return failure(link, platform = SocialPlatform.SNAPCHAT, platformId = "snapchat")
-        val items = GenericMetaParser.parse(html, link, quality, SocialPlatform.SNAPCHAT)
+        val items = SnapchatParser.parse(html, link, quality)
         if (items.isEmpty()) {
             // Snapchat içerikleri pratikte yalnız platform API'si + oturumla erişilebilir;
             // og: meta çoğu gönderide medya içermez. Kullanıcıya net neden bildir.

@@ -75,7 +75,13 @@ data class SaveSettings(
     /** Paylaşılan linkle uygulama açıldığında analizden hemen sonra tüm medyayı indir. */
     val autoDownloadOnShare: Boolean = false,
     /** Tema tercihi: "system" (sistem), "light" (açık), "dark" (koyu). */
-    val themeMode: String = THEME_SYSTEM
+    val themeMode: String = THEME_SYSTEM,
+    /** İndirme hızı sınırı (KB/sn). 0 = sınırsız. */
+    val downloadSpeedLimitKbps: Int = 0,
+    /** Gece saati indirmeyi etkinleştir (0-23 arası başlangıç saati, -1 = kapalı). */
+    val scheduledDownloadStartHour: Int = -1,
+    /** Gece saati indirme bitiş saati (0-23 arası). */
+    val scheduledDownloadEndHour: Int = 8
 ) {
     companion object {
         const val QUALITY_BEST = "best"

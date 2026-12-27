@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,14 +62,26 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
     var zipBusy by remember { mutableStateOf(false) }
 
     var filter by remember { mutableStateOf("all") }
-    val filtered = remember(records, filter) {
-        when (filter) {
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var searchQuery by remember { mutableStateOf("") }
+    val filtered = remember(records, filter, searchQuery) {
+        var list = when (filter) {
             DownloadRecord.STATUS_RUNNING, DownloadRecord.STATUS_QUEUED ->
                 records.filter { it.status == DownloadRecord.STATUS_RUNNING || it.status == DownloadRecord.STATUS_QUEUED }
             DownloadRecord.STATUS_DONE -> records.filter { it.status == DownloadRecord.STATUS_DONE }
             DownloadRecord.STATUS_FAILED -> records.filter { it.status == DownloadRecord.STATUS_FAILED }
             else -> records
         }
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.lowercase()
+            list = list.filter { r ->
+                (r.fileName ?: "").lowercase().contains(q) ||
+                    (r.caption ?: "").lowercase().contains(q) ||
+                    r.platformId.lowercase().contains(q)
+            }
+        }
+        list
     }
     val activeCount = records.count { it.status == DownloadRecord.STATUS_RUNNING || it.status == DownloadRecord.STATUS_QUEUED }
     val doneCount = records.count { it.status == DownloadRecord.STATUS_DONE }
@@ -78,7 +92,30 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
             title = tr("İndirilenler"),
             onBack = onBack,
             actions = {
-                if (doneCount > 0) {
+                if (selectionMode) {
+                    SecondaryButton(text = tr("Tümünü seç"), icon = AppIcons.CheckCircle, onClick = {
+                        val allIds = filtered.map { it.id }.toSet()
+                        selectedIds = allIds
+                    })
+                    SecondaryButton(text = tr("Sil"), icon = AppIcons.Delete, onClick = {
+                        val toDelete = selectedIds.toList()
+                        toDelete.forEach { vm.removeDownload(it) }
+                        selectedIds = emptySet()
+                        selectionMode = false
+                    })
+                    SecondaryButton(text = tr("Tekrar dene"), icon = AppIcons.Refresh, onClick = {
+                        val toRetry = selectedIds.toList()
+                        toRetry.forEach { id ->
+                            records.firstOrNull { r -> r.id == id }?.let { vm.retryDownload(it) }
+                        }
+                        selectedIds = emptySet()
+                        selectionMode = false
+                    })
+                    SecondaryButton(text = tr("İptal"), icon = AppIcons.Close, onClick = {
+                        selectedIds = emptySet()
+                        selectionMode = false
+                    })
+                } else if (doneCount > 0) {
                     SecondaryButton(text = tr("ZIP"), icon = AppIcons.Download, onClick = {
                         zipBusy = true
                         scope.launch {
@@ -125,6 +162,27 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
         }
         Spacer(Modifier.height(8.dp))
 
+        // Arama (ana Column içinde, LazyColumn dışında)
+        RoundedCard(contentPadding = PaddingValues(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(AppIcons.Search, contentDescription = tr("Ara"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(tr("Dosya adı, açıklama veya platforma göre ara"), maxLines = 1) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(AppIcons.Close, contentDescription = tr("Temizle"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
         if (recordIdsIsEmpty(filtered)) {
             EmptyState(
                 icon = AppIcons.Download,
@@ -138,13 +196,23 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(filtered, key = { it.id }) { record ->
+                    val isSelected = selectedIds.contains(record.id)
+                    val selectable = record.status != DownloadRecord.STATUS_RUNNING && record.status != DownloadRecord.STATUS_QUEUED
                     DownloadRow(
                         record = record,
                         activeProgress = active[record.id]?.progress ?: record.progress,
                         onCancel = { vm.cancelDownload(record.id) },
                         onRetry = { vm.retryDownload(record) },
                         onRemove = { vm.removeDownload(record.id) },
-                        onOpen = { openDownloaded(context, record, logger = { AppNotice.show(it) }) }
+                        onOpen = { openDownloaded(context, record, logger = { AppNotice.show(it) }) },
+                        onSelect = {
+                            if (isSelected) selectedIds = selectedIds - record.id
+                            else selectedIds = selectedIds + record.id
+                            if (selectedIds.isNotEmpty()) selectionMode = true
+                            else selectionMode = false
+                        },
+                        isSelected = isSelected,
+                        selectionMode = selectionMode
                     )
                 }
                 item { Spacer(Modifier.height(72.dp)) }
@@ -162,7 +230,10 @@ private fun DownloadRow(
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onRemove: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onSelect: (() -> Unit)? = null,
+    isSelected: Boolean = false,
+    selectionMode: Boolean = false
 ) {
     val context = LocalContext.current
     val running = record.status == DownloadRecord.STATUS_RUNNING || record.status == DownloadRecord.STATUS_QUEUED
@@ -174,6 +245,16 @@ private fun DownloadRow(
     RoundedCard(contentPadding = PaddingValues(12.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    androidx.compose.material3.Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = { _ -> onSelect?.invoke() },
+                        colors = androidx.compose.material3.CheckboxDefaults.colors(
+                            checkedColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 // Küçük önizleme (fotoğraf ise)
                 Box(
                     modifier = Modifier

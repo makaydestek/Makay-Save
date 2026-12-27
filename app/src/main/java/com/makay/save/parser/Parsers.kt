@@ -1039,6 +1039,143 @@ internal object RedditParser {
     }
 }
 
+internal object SnapchatParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val title = metaContent(html, "og:title")
+        val desc = metaContent(html, "og:description")
+        val username = link.username
+
+        // og:video / og:image fallback
+        val video = metaContent(html, "og:video") ?: metaContent(html, "og:video:url") ?: metaContent(html, "twitter:player:stream")
+        val image = metaContent(html, "og:image") ?: metaContent(html, "twitter:image")
+        if (video != null && video.startsWith("http")) {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.SNAPCHAT.id}_video_${video.hashCode()}",
+                    platform = SocialPlatform.SNAPCHAT,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(video, quality),
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = username,
+                    permalink = link.url
+                )
+            )
+        }
+        if (image != null && image.startsWith("http") && items.isEmpty()) {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.SNAPCHAT.id}_image_${image.hashCode()}",
+                    platform = SocialPlatform.SNAPCHAT,
+                    type = MediaType.PHOTO,
+                    url = image,
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = username,
+                    permalink = link.url
+                )
+            )
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun metaContent(html: String, property: String): String? {
+        val rx = Regex("""<meta[^>]+(?:property|name)=["']${Regex.escape(property)}["'][^>]+content=["']([^"']+)["']""")
+        return rx.find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${Regex.escape(property)}["']""")
+                .find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+    }
+}
+
+/** LinkedIn gönderisi ayrıştırıcısı: og:meta + JSON-LD + embedded __data. */
+internal object LinkedInParser {
+
+    fun parse(html: String, link: ParsedLink, quality: String): List<MediaItem> {
+        val items = mutableListOf<MediaItem>()
+        val title = metaContent(html, "og:title")
+        val desc = metaContent(html, "og:description")
+        val image = metaContent(html, "og:image") ?: metaContent(html, "twitter:image")
+        val video = metaContent(html, "og:video") ?: metaContent(html, "og:video:url")
+
+        // JSON-LD embedded data (LinkedIn use often)
+        val jsonObjects = JsonWalker.allJsonObjects(html)
+        jsonObjects.forEach { obj ->
+            // Video contentUrl
+            val contentUrl = JsonWalker.firstString(obj, listOf("contentUrl", "embedUrl"))
+            if (contentUrl != null && contentUrl.startsWith("http") && contentUrl.contains(".mp4")) {
+                items.add(
+                    MediaItem(
+                        id = "${SocialPlatform.LINKEDIN.id}_video_${contentUrl.hashCode()}",
+                        platform = SocialPlatform.LINKEDIN,
+                        type = MediaType.VIDEO,
+                        url = ParserHelpers.applyQuality(contentUrl, quality),
+                        thumbnailUrl = image,
+                        caption = desc,
+                        username = link.username,
+                        permalink = link.url
+                    )
+                )
+            }
+            // Image contentUrl
+            val imgUrl = JsonWalker.firstString(obj, listOf("image", "thumbnailUrl"))
+                ?: JsonWalker.firstString(obj, listOf("contentUrl"))
+            if (imgUrl != null && imgUrl.startsWith("http") && items.none { it.url == imgUrl }) {
+                items.add(
+                    MediaItem(
+                        id = "${SocialPlatform.LINKEDIN.id}_image_${imgUrl.hashCode()}",
+                        platform = SocialPlatform.LINKEDIN,
+                        type = MediaType.PHOTO,
+                        url = imgUrl,
+                        thumbnailUrl = imgUrl,
+                        caption = desc,
+                        username = link.username,
+                        permalink = link.url
+                    )
+                )
+            }
+        }
+
+        if (video != null && video.startsWith("http") && items.none { it.type == MediaType.VIDEO }) {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.LINKEDIN.id}_og_video_${video.hashCode()}",
+                    platform = SocialPlatform.LINKEDIN,
+                    type = MediaType.VIDEO,
+                    url = ParserHelpers.applyQuality(video, quality),
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = link.username,
+                    permalink = link.url
+                )
+            )
+        }
+        if (image != null && image.startsWith("http") && items.none { it.url == image }) {
+            items.add(
+                MediaItem(
+                    id = "${SocialPlatform.LINKEDIN.id}_og_image_${image.hashCode()}",
+                    platform = SocialPlatform.LINKEDIN,
+                    type = MediaType.PHOTO,
+                    url = image,
+                    thumbnailUrl = image,
+                    caption = desc ?: title,
+                    username = link.username,
+                    permalink = link.url
+                )
+            )
+        }
+        return ParserHelpers.dedupeItems(items)
+    }
+
+    private fun metaContent(html: String, property: String): String? {
+        val rx = Regex("""<meta[^>]+(?:property|name)=["']${Regex.escape(property)}["'][^>]+content=["']([^"']+)["']""")
+        return rx.find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${Regex.escape(property)}["']""")
+                .find(html)?.groupValues?.getOrNull(1)?.let { unescapeHtml(it) }
+    }
+}
+
 /** og:video / og:image / twitter:player:stream gibi meta etiketleri okuyan genel ayrıştırıcı. */
 internal object GenericMetaParser {
 
@@ -1140,15 +1277,47 @@ internal object GenericMetaParser {
     }
 }
 
-/** HTML varlıklarını basitçe çözer. */
-internal fun unescapeHtml(s: String): String = s
-    .replace("&amp;", "&")
-    .replace("&quot;", "\"")
-    .replace("&#039;", "'")
-    .replace("&#39;", "'")
-    .replace("&lt;", "<")
-    .replace("&gt;", ">")
-    .replace("&nbsp;", " ")
+/** HTML varlıklarını çözer (genişletilmiş entity seti). */
+internal fun unescapeHtml(s: String): String {
+    if (s.isBlank()) return s
+    var out = s
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#039;", "'")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ")
+        .replace("&copy;", "©")
+        .replace("&reg;", "®")
+        .replace("&trade;", "™")
+        .replace("&mdash;", "—")
+        .replace("&ndash;", "–")
+        .replace("&rsquo;", "'")
+        .replace("&lsquo;", "'")
+        .replace("&rdquo;", "\"")
+        .replace("&ldquo;", "\"")
+        .replace("&hellip;", "…")
+        .replace("&euro;", "€")
+        .replace("&pound;", "£")
+        .replace("&yen;", "¥")
+        .replace("&cent;", "¢")
+    // Numeric entities: &#1234; and &#x1F600;
+    out = Regex("&#(\\d+);").replace(out) { m ->
+        val code = m.groupValues[1].toIntOrNull()
+        if (code != null && code in 32..0x10FFFF) {
+            if (code <= 0xFFFF) code.toChar().toString() else String(Character.toChars(code))
+        } else m.value
+    }
+    out = Regex("&#x([0-9A-Fa-f]+);").replace(out) { m ->
+        val code = m.groupValues[1].toIntOrNull(16)
+        if (code != null && code in 32..0x10FFFF) {
+            if (code <= 0xFFFF) code.toChar().toString() else String(Character.toChars(code))
+        } else m.value
+    }
+    return out
+}
 
 
 

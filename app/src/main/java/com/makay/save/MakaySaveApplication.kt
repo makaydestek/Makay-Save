@@ -92,6 +92,7 @@ class MakaySaveApplication : Application() {
                     com.makay.save.parser.ScraperRepository().resolve(target, settings.get().quality)
                 }.getOrNull()
                 val candidates = result?.items?.filter { it.type == record.type } ?: emptyList()
+                // 1) Aynı kullanıcı adı + açıklama
                 val match = candidates.firstOrNull { it.username == record.username && it.caption == record.caption }
                     ?: candidates.firstOrNull { it.username == record.username }
                     ?: candidates.firstOrNull()
