@@ -575,6 +575,18 @@ class SaveViewModel(app: Application) : AndroidViewModel(app) {
         refreshSessions()
     }
 
+    /** Yalnızca süresi dolmuş (stale) oturumları siler; bağlı diğer hesaplar korunur. */
+    fun clearStaleSessions() {
+        val stale = _staleSessions.value
+        if (stale.isEmpty()) return
+        stale.forEach { id ->
+            sessionStore.clearPlatform(id)
+            runCatching { com.makay.save.net.WebCookieBridge.clearWebViewSession(SocialPlatform.fromId(id)) }
+        }
+        _staleSessions.value = emptySet()
+        refreshSessions()
+    }
+
     fun clearAllSessions() {
         _staleSessions.value = emptySet()
         sessionStore.clearAll()

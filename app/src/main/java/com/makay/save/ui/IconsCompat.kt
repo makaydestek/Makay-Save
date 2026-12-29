@@ -27,6 +27,27 @@ object AppIcons {
         }
     }
 
+    val Add: ImageVector by lazy {
+        materialIcon(name = "Rounded.Add") {
+            materialPath {
+                moveTo(19f, 13f)
+                horizontalLineToRelative(-6f)
+                verticalLineToRelative(6f)
+                horizontalLineToRelative(-2f)
+                verticalLineToRelative(-6f)
+                horizontalLineTo(5f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(6f)
+                verticalLineTo(5f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(6f)
+                horizontalLineToRelative(6f)
+                verticalLineToRelative(2f)
+                close()
+            }
+        }
+    }
+
     val ContentPaste: ImageVector by lazy {
         materialIcon(name = "Rounded.ContentPaste") {
             materialPath {

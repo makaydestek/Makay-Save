@@ -3,6 +3,7 @@ package com.makay.save.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +26,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +72,11 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var searchQuery by remember { mutableStateOf("") }
+    var showSearch by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(showSearch) {
+        if (showSearch) runCatching { searchFocus.requestFocus() }
+    }
     val filtered = remember(records, filter, searchQuery) {
         var list = when (filter) {
             DownloadRecord.STATUS_RUNNING, DownloadRecord.STATUS_QUEUED ->
@@ -115,7 +127,12 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
                         selectedIds = emptySet()
                         selectionMode = false
                     })
-                } else if (doneCount > 0) {
+                } else {
+                    SearchToggleButton(active = showSearch, onClick = {
+                        showSearch = !showSearch
+                        if (!showSearch) searchQuery = ""
+                    })
+                    if (doneCount > 0) {
                     SecondaryButton(text = tr("ZIP"), icon = AppIcons.Download, onClick = {
                         zipBusy = true
                         scope.launch {
@@ -127,6 +144,7 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
                         }
                     })
                     SecondaryButton(text = loc("Temizle", "Clear"), icon = AppIcons.Delete, onClick = { vm.clearCompleted() })
+                    }
                 }
             }
         )
@@ -151,43 +169,59 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item { Pill(text = loc("Tümü (${records.size})", "All (${records.size})"), selected = filter == "all", onClick = { filter = "all" }) }
-            item { Pill(text = loc("İndiriliyor ($activeCount)", "Downloading ($activeCount)"), selected = filter == DownloadRecord.STATUS_RUNNING, onClick = { filter = DownloadRecord.STATUS_RUNNING }) }
-            item { Pill(text = loc("Tamamlandı ($doneCount)", "Completed ($doneCount)"), selected = filter == DownloadRecord.STATUS_DONE, onClick = { filter = DownloadRecord.STATUS_DONE }) }
-            item { Pill(text = loc("Başarısız ($failedCount)", "Failed ($failedCount)"), selected = filter == DownloadRecord.STATUS_FAILED, onClick = { filter = DownloadRecord.STATUS_FAILED }) }
-        }
+        DownloadFilterTabs(
+            selected = filter,
+            totalCount = records.size,
+            activeCount = activeCount,
+            doneCount = doneCount,
+            failedCount = failedCount,
+            onSelect = { filter = it }
+        )
         Spacer(Modifier.height(8.dp))
 
-        // Arama (ana Column içinde, LazyColumn dışında)
-        RoundedCard(contentPadding = PaddingValues(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcons.Search, contentDescription = tr("Ara"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(8.dp))
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text(tr("Dosya adı, açıklama veya platforma göre ara"), maxLines = 1) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
-                        Icon(AppIcons.Close, contentDescription = tr("Temizle"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Arama bölümü: yalnızca "Ara" butonuna dokununca açılır
+        if (showSearch) {
+            RoundedCard(contentPadding = PaddingValues(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(AppIcons.Search, contentDescription = tr("Ara"), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.weight(1f).focusRequester(searchFocus),
+                        placeholder = { Text(tr("Dosya adı, açıklama veya platforma göre ara"), maxLines = 1) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    IconButton(onClick = {
+                        if (searchQuery.isNotEmpty()) searchQuery = "" else showSearch = false
+                    }) {
+                        Icon(AppIcons.Close, contentDescription = if (searchQuery.isNotEmpty()) tr("Temizle") else tr("Kapat"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+            if (searchQuery.isNotBlank()) {
+                Text(
+                    com.makay.save.util.Lang.t("Arama sonuçları: ${filtered.size}", "Search results: ${filtered.size}"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
+            }
         }
 
-        if (recordIdsIsEmpty(filtered)) {
+        if (records.isEmpty()) {
             EmptyState(
                 icon = AppIcons.Download,
                 title = tr("Henüz indirilen medya yok"),
                 subtitle = tr("Ana sayfadan bir bağlantı çözüp medya seçin; indirilenler burada listelenir.")
+            )
+        } else if (filtered.isEmpty()) {
+            EmptyState(
+                icon = AppIcons.Search,
+                title = tr("Sonuç bulunamadı"),
+                subtitle = if (searchQuery.isNotBlank()) tr("Aramayla eşleşen indirme yok.") else tr("Bu filtreye uygun indirme yok.")
             )
         } else {
             LazyColumn(
@@ -221,7 +255,96 @@ fun DownloadsScreen(vm: SaveViewModel, onBack: (() -> Unit)? = null) {
     }
 }
 
-private fun recordIdsIsEmpty(list: List<DownloadRecord>): Boolean = list.isEmpty()
+/** Üst çubuktaki büyüteç "Ara" butonu: arama bölümünü açar/kapatır. */
+@Composable
+private fun SearchToggleButton(active: Boolean, onClick: () -> Unit) {
+    val container by animateColorAsState(
+        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+        label = "searchToggleBg"
+    )
+    val content by animateColorAsState(
+        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "searchToggleFg"
+    )
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = container) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(AppIcons.Search, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(tr("Ara"), style = MaterialTheme.typography.labelLarge, color = content, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+/** Modern segmentli filtre çubuğu: Tümü / İndiriliyor / Tamamlandı / Başarısız. */
+@Composable
+private fun DownloadFilterTabs(
+    selected: String,
+    totalCount: Int,
+    activeCount: Int,
+    doneCount: Int,
+    failedCount: Int,
+    onSelect: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        LazyRow(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            item { DownloadFilterTab(loc("Tümü", "All"), totalCount, selected == "all") { onSelect("all") } }
+            item { DownloadFilterTab(loc("İndiriliyor", "Downloading"), activeCount, selected == DownloadRecord.STATUS_RUNNING) { onSelect(DownloadRecord.STATUS_RUNNING) } }
+            item { DownloadFilterTab(loc("Tamamlandı", "Completed"), doneCount, selected == DownloadRecord.STATUS_DONE) { onSelect(DownloadRecord.STATUS_DONE) } }
+            item { DownloadFilterTab(loc("Başarısız", "Failed"), failedCount, selected == DownloadRecord.STATUS_FAILED) { onSelect(DownloadRecord.STATUS_FAILED) } }
+        }
+    }
+}
+
+@Composable
+private fun DownloadFilterTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "filterTabBg"
+    )
+    val content by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "filterTabFg"
+    )
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = container) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = content.copy(alpha = if (selected) 0.22f else 0.12f)
+            ) {
+                Text(
+                    count.toString(),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = content,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun DownloadRow(
